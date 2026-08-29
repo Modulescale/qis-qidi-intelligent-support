@@ -13,3 +13,11 @@ VFA terminology, X/Y axis signals, and periodic vertical artifacts normalize int
 ## Brand hierarchy
 
 ModuleScale owns the global header. QIS is the product identity used prominently on the landing surface and secondarily during diagnosis. Both supplied raster assets are used without redraw or aspect-ratio distortion. The QIS image uses screen compositing against the dark landing surface so its black raster background does not produce a visible square.
+
+## Phase 3 history and knowledge
+
+Diagnostic history is authoritative product data, so Sites D1 stores snapshots and branches. Browser storage retains only a session pointer. Branching is explicit: new input after Back creates a new branch and archives the old future without deleting it.
+
+The printer registry is JSON-backed so TypeScript runtime logic and Python ingestion share the same source. Wiki discovery can propose namespaces, but a model is enabled only after verification. QIDI BOX remains outside the printer selector.
+
+Official retrieval is exact-model only. Common software and filament documents have separate scopes; cross-model material cannot appear as QIDI OFFICIAL. Static source-verifiable chunks provide the hosted Phase 3 baseline while preserving the PostgreSQL/pgvector scale-out path.

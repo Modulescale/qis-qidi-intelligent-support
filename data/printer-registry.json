@@ -1,0 +1,115 @@
+{
+  "version": "1.2.0",
+  "source": "https://wiki.qidi3d.com/en/home",
+  "discoveredAt": "2026-08-29T05:35:00Z",
+  "printers": [
+    {
+      "id": "q2",
+      "manufacturer": "QIDI",
+      "canonicalName": "Q2",
+      "wikiNamespace": "Q2",
+      "wikiNamespaces": ["Q2"],
+      "aliases": ["Q2", "QIDI Q2"],
+      "generation": "current",
+      "wikiAvailable": true,
+      "knowledgeStatus": "indexed",
+      "enabled": true
+    },
+    {
+      "id": "x-plus4",
+      "manufacturer": "QIDI",
+      "canonicalName": "X-Plus 4",
+      "wikiNamespace": "X-Plus4",
+      "wikiNamespaces": ["X-Plus4"],
+      "aliases": ["X-Plus 4", "X-Plus4", "QIDI X-Plus 4"],
+      "generation": "current",
+      "wikiAvailable": true,
+      "knowledgeStatus": "indexed",
+      "enabled": true
+    },
+    {
+      "id": "plus4",
+      "manufacturer": "QIDI",
+      "canonicalName": "Plus4",
+      "wikiNamespace": "PLUS4",
+      "wikiNamespaces": ["PLUS4"],
+      "aliases": ["Plus4", "Plus 4", "QIDI Plus 4"],
+      "generation": "current",
+      "wikiAvailable": true,
+      "knowledgeStatus": "indexed",
+      "enabled": true
+    },
+    {
+      "id": "x-max4",
+      "manufacturer": "QIDI",
+      "canonicalName": "X-Max 4",
+      "wikiNamespace": "Max4",
+      "wikiNamespaces": ["Max4"],
+      "aliases": ["Max4", "X-Max4", "X-Max 4", "QIDI X-Max 4"],
+      "generation": "current",
+      "wikiAvailable": true,
+      "knowledgeStatus": "indexed",
+      "enabled": true
+    },
+    {
+      "id": "plus5",
+      "manufacturer": "QIDI",
+      "canonicalName": "Plus5",
+      "wikiNamespace": "Plus5",
+      "wikiNamespaces": ["Plus5"],
+      "aliases": ["Plus5", "Plus 5", "QIDI Plus 5"],
+      "generation": "current",
+      "wikiAvailable": true,
+      "knowledgeStatus": "indexed",
+      "enabled": true
+    },
+    {
+      "id": "q1-pro",
+      "manufacturer": "QIDI",
+      "canonicalName": "Q1 Pro",
+      "wikiNamespace": "Q1-Pro",
+      "wikiNamespaces": ["Q1-Pro", "Q1"],
+      "aliases": ["Q1", "Q1 Pro", "QIDI Q1 Pro"],
+      "generation": "previous",
+      "wikiAvailable": true,
+      "knowledgeStatus": "indexed",
+      "enabled": true
+    },
+    {
+      "id": "x-max3",
+      "manufacturer": "QIDI",
+      "canonicalName": "X-Max3",
+      "wikiNamespace": "X-Max3",
+      "wikiNamespaces": ["X-Max3"],
+      "aliases": ["X-Max3", "X-Max 3", "Max3", "QIDI X-Max3"],
+      "generation": "previous",
+      "wikiAvailable": true,
+      "knowledgeStatus": "indexed",
+      "enabled": true
+    },
+    {
+      "id": "x-plus3",
+      "manufacturer": "QIDI",
+      "canonicalName": "X-Plus3",
+      "wikiNamespace": "X-Plus3",
+      "wikiNamespaces": ["X-Plus3"],
+      "aliases": ["X-Plus3", "X-Plus 3", "Plus3", "QIDI X-Plus3"],
+      "generation": "previous",
+      "wikiAvailable": true,
+      "knowledgeStatus": "partial",
+      "enabled": true
+    },
+    {
+      "id": "x-smart3",
+      "manufacturer": "QIDI",
+      "canonicalName": "X-Smart3",
+      "wikiNamespace": "X-Smart3",
+      "wikiNamespaces": ["X-Smart3"],
+      "aliases": ["X-Smart3", "X-Smart 3", "Smart3", "QIDI X-Smart3"],
+      "generation": "previous",
+      "wikiAvailable": true,
+      "knowledgeStatus": "partial",
+      "enabled": true
+    }
+  ]
+}

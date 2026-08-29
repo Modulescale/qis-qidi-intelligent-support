@@ -1,16 +1,19 @@
 # QIS — QIDI Intelligent Support
 
-QIS is a QIDI printer diagnostic support system: chat first, diagnosis second, evidence always. V1.1 focuses on QIDI Q2 and separates QIS analysis from source-backed official information.
+QIS is a QIDI printer diagnostic support system: chat first, diagnosis second, evidence always. Phase 3 adds navigable diagnosis history, a Wiki-derived printer registry, and exact-model official source retrieval.
 
 ## Current product slice
 
 - Korean-first landing and conversation UI
 - Explicit UI state machine: idle → conversation → diagnostic → repair → resolution → escalation
 - Explicit `pending` / `classified` / `needs_clarification` classification states
-- Q2 extrusion and VFA/XY-motion symptom routing in the local demo adapter
+- Extrusion and VFA/XY-motion symptom routing across the Wiki printer registry
 - Subsystem question guardrails: no extrusion question before an extrusion classification
 - Guided diagnostic choices, candidate updates and procedure navigation
-- Persistent demo session in browser storage
+- D1-backed diagnostic snapshots with Back, Forward, branching, and re-evaluation
+- Searchable registry for nine current and previous QIDI Wiki models
+- 22 verified QIDI Wiki documents / 302 searchable chunks in the checked-in runtime index
+- Exact-model retrieval boundary plus separate software and filament scopes
 - Copy/download support summary
 - Official-claim guardrail: no `OFFICIAL_QIDI` presentation without source records
 - PostgreSQL + pgvector schema, hierarchy-aware crawler/chunker and hybrid retrieval primitives
@@ -32,7 +35,7 @@ Use `docker compose up -d postgres` for PostgreSQL + pgvector. Apply seeds after
 
 ## Knowledge pipeline
 
-Run `python services/crawler/qidi_crawler.py <QIDI_WIKI_URL> --output work/page.json`. Only `wiki.qidi3d.com` is accepted. Parsed blocks retain heading, text, image/video and list order. Pass block JSON to `services/indexer/chunker.py`, embed the resulting chunks, then store them with source and section IDs.
+Run `python services/indexer/build_static_index.py` to refresh the verified hosted index from `services/crawler/knowledge_manifest.json`. Only `wiki.qidi3d.com` is accepted. Parsed blocks retain heading, text, image/video and list order. Discovery finds namespace candidates but does not automatically enable them.
 
 ## Testing
 
@@ -42,11 +45,11 @@ Run `python services/crawler/qidi_crawler.py <QIDI_WIKI_URL> --output work/page.
 - `pnpm test:diagnostic`
 - `python -m unittest discover -s tests/unit -p "test_*.py"`
 
-Retrieval fixtures remain pending until the first real crawl is reviewed. Synthetic expected answers are intentionally not labelled official.
+Registry alias, exact-model retrieval, VFA, re-evaluation, and branch behavior are covered by the diagnostic suite. Synthetic candidate causes remain QIS Analysis and are never labelled official.
 
 ## Deployment
 
-The frontend demo is Cloudflare/Sites compatible. The supplied PostgreSQL connection is for a separately deployed API/worker; hosted Sites cannot connect to PostgreSQL over raw TCP. Keep official-claim output disabled until the production knowledge API returns validated sources.
+The hosted app uses Sites D1 for diagnostic snapshots. The checked-in Wiki index is source-verifiable and read-only at runtime; a future sync service can replace it without changing the retrieval contract. The PostgreSQL/pgvector schema remains the scale-out architecture for a dedicated API deployment.
 
 ## Brand hierarchy
 

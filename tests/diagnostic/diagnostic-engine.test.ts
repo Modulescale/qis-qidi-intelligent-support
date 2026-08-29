@@ -38,9 +38,10 @@ describe('QIS V1.1 diagnostic regression suite', () => {
     expect(result.followUp?.system).toBe('generic');
   });
 
-  test('QIS-DIAG-005: no verified source means no official procedure', () => {
+  test('QIS-DIAG-005: verified sources still do not imply an official procedure', () => {
     const result = analyzeDemoMessage('Q2에서 필라멘트가 안 나오고 딱딱거려');
-    expect(result.officialSources).toHaveLength(0);
+    expect(result.officialSources.length).toBeGreaterThan(0);
+    expect(result.officialSources.every((source) => source.printerId === 'q2')).toBe(true);
     expect(result.officialProcedure).toBeNull();
   });
 

@@ -12,9 +12,11 @@ export type DeviceResolution = 'resolved' | 'explicitly_unknown' | 'pending';
 
 export interface DeviceContext {
   brand: 'QIDI';
+  printerId: string | null;
   model: string | null;
   firmware: string | null;
   resolution: DeviceResolution;
+  knowledgeStatus: 'indexed' | 'partial' | 'pending' | null;
 }
 
 export interface DiagnosticClassification {
@@ -39,8 +41,11 @@ export interface OfficialSource {
   id: string;
   title: string;
   section: string;
+  printerId: string;
   printerModel: string;
   url: string;
+  excerpt?: string;
+  knowledgeScope: 'printer_specific';
   classification: 'OFFICIAL_QIDI';
 }
 
@@ -80,7 +85,7 @@ export function isQISResponse(value: unknown): value is QISResponse {
   return Boolean(
     candidate.mode && QIS_MODES.includes(candidate.mode) &&
     typeof candidate.assistantMessage === 'string' &&
-    candidate.deviceContext?.brand === 'QIDI' &&
+    candidate.deviceContext?.brand === 'QIDI' && 'printerId' in candidate.deviceContext &&
     candidate.classification && CLASSIFICATION_STATES.includes(candidate.classification.state) &&
     Array.isArray(candidate.symptoms) && Array.isArray(candidate.candidates) &&
     Array.isArray(candidate.evidence) && Array.isArray(candidate.officialSources)

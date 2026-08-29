@@ -44,6 +44,7 @@ class WikiHTMLParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.base_url = base_url
         self.blocks: list[Block] = []
+        self.links: list[str] = []
         self.title = ""
         self._tag: str | None = None
         self._level: int | None = None
@@ -57,6 +58,8 @@ class WikiHTMLParser(HTMLParser):
             return
         if self._ignored:
             return
+        if tag == "a" and attrs_dict.get("href"):
+            self.links.append(urllib.parse.urljoin(self.base_url, attrs_dict["href"]))
         if tag in {"title", "p", "li", "th", "td", "blockquote"} or (len(tag) == 2 and tag.startswith("h") and tag[1].isdigit()):
             self._tag, self._text = tag, []
             self._level = int(tag[1]) if tag.startswith("h") else None
@@ -95,7 +98,28 @@ def canonicalize(url: str) -> str:
 
 def detect_printer(title: str, blocks: list[Block]) -> str | None:
     sample = " ".join([title, *[block.text for block in blocks[:20]]]).lower()
-    return "Q2" if "q2" in sample else None
+    known = [
+        ("X-Plus 4", ("x-plus 4", "x-plus4")), ("Plus4", ("plus 4", "plus4")),
+        ("X-Max 4", ("x-max 4", "x-max4", "max4")), ("Plus5", ("plus 5", "plus5")),
+        ("Q1 Pro", ("q1 pro", "q1-pro")), ("X-Max3", ("x-max3", "x-max 3")),
+        ("X-Plus3", ("x-plus3", "x-plus 3")), ("X-Smart3", ("x-smart3", "x-smart 3")),
+        ("Q2", ("q2",)),
+    ]
+    return next((model for model, aliases in known if any(alias in sample for alias in aliases)), None)
+
+
+def discover_printer_namespaces(url: str, html: str) -> list[str]:
+    """Discover namespace candidates from official Wiki navigation without enabling them."""
+    parser = WikiHTMLParser(canonicalize(url))
+    parser.feed(html)
+    namespaces: set[str] = set()
+    ignored = {"admin", "app", "software", "others", "memo", "filament", "qidibox", "qidimaker"}
+    for link in parser.links:
+        parsed = urllib.parse.urlsplit(link)
+        parts = [part for part in parsed.path.split("/") if part]
+        if len(parts) >= 2 and parts[0].lower() == "en" and parts[1].lower() not in ignored:
+            namespaces.add(parts[1])
+    return sorted(namespaces, key=str.lower)
 
 
 def parse_page(url: str, html: str, language: str = "en") -> CrawledPage:

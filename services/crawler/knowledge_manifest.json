@@ -1,0 +1,27 @@
+{
+  "source": "https://wiki.qidi3d.com",
+  "documents": [
+    { "printerId": "q2", "path": "/en/Q2/Adjustment-belt", "scope": "printer_specific" },
+    { "printerId": "q2", "path": "/en/Q2/clog", "scope": "printer_specific" },
+    { "printerId": "q2", "path": "/en/Q2/Load-filament", "scope": "printer_specific" },
+    { "printerId": "x-plus4", "path": "/en/X-Plus4/Manual/Adjustment-belt", "scope": "printer_specific" },
+    { "printerId": "x-plus4", "path": "/en/X-Plus4/Manual/clog", "scope": "printer_specific" },
+    { "printerId": "x-plus4", "path": "/en/X-Plus4/Manual/Load-filament", "scope": "printer_specific" },
+    { "printerId": "plus4", "path": "/en/PLUS4/Troubleshooting/clog", "scope": "printer_specific" },
+    { "printerId": "plus4", "path": "/en/PLUS4/Load-filament", "scope": "printer_specific" },
+    { "printerId": "x-max4", "path": "/en/Max4/Adjustment-belt", "scope": "printer_specific" },
+    { "printerId": "x-max4", "path": "/en/Max4/Load-filament", "scope": "printer_specific" },
+    { "printerId": "plus5", "path": "/en/Plus5/Load-filament", "scope": "printer_specific" },
+    { "printerId": "plus5", "path": "/en/Plus5/Not-Sticking-to-the-bed", "scope": "printer_specific" },
+    { "printerId": "q1-pro", "path": "/en/Q1-Pro/Maintenance/Adjustment-belt", "scope": "printer_specific" },
+    { "printerId": "q1-pro", "path": "/en/Q1-Pro/Troubleshooting/clog", "scope": "printer_specific" },
+    { "printerId": "x-max3", "path": "/en/X-Max3/Troubleshooting/belt-adjust", "scope": "printer_specific" },
+    { "printerId": "x-max3", "path": "/en/X-Max3/Troubleshooting/HotEnd-Clog", "scope": "printer_specific" },
+    { "printerId": "x-plus3", "path": "/en/X-Plus3/Troubleshooting/Not-Sticking-to-the-bed", "scope": "printer_specific" },
+    { "printerId": "x-plus3", "path": "/en/X-Plus3/manual/camera-install", "scope": "printer_specific" },
+    { "printerId": "x-smart3", "path": "/en/X-Smart3/Maintenance/Tensioningbelt", "scope": "printer_specific" },
+    { "printerId": "x-smart3", "path": "/en/X-Smart3/Troubleshooting/bed-height", "scope": "printer_specific" },
+    { "printerId": null, "path": "/en/filament/Engineering-materials", "scope": "filament" },
+    { "printerId": null, "path": "/en/software/qidi-studio/quick-guide", "scope": "software" }
+  ]
+}

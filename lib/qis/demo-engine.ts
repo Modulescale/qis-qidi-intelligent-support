@@ -3,6 +3,8 @@ import type {
   QISResponse,
 } from './contracts';
 import { validateOfficialClaims } from './contracts';
+import { retrieveOfficialSources } from '@/lib/knowledge/qidi-index';
+import { extractPrinterFromText, getPrinterById, resolvePrinter } from '@/lib/printers/registry';
 
 export const DEMO_QUERY = 'Q2에서 익스트루더가 딱딱거리면서 필라멘트가 나오지 않아.';
 export const VFA_QUERY = 'VFA 증상이 X축과 Y축에 광범위하게 나타남.';
@@ -25,12 +27,14 @@ const vfaCandidates: CandidateCause[] = [
     evidenceFor: ['vfa_surface_artifact'], evidenceAgainst: [], status: 'queued', sourceSupport: [] },
 ];
 
-export interface AnalyzeContext { printerModel?: string | null; previousAnswers?: string[]; }
+export interface AnalyzeContext { printerId?: string | null; printerModel?: string | null; previousAnswers?: string[]; }
 
 export function extractPrinter(message: string, context: AnalyzeContext = {}): DeviceContext {
-  const normalized = message.toLowerCase();
-  const model = context.printerModel ?? (/\bq2\b|큐투/.test(normalized) ? 'Q2' : null);
-  return { brand: 'QIDI', model, firmware: null, resolution: model ? 'resolved' : 'pending' };
+  const printer = getPrinterById(context.printerId) ?? resolvePrinter(context.printerModel) ?? extractPrinterFromText(message);
+  return {
+    brand: 'QIDI', printerId: printer?.id ?? null, model: printer?.canonicalName ?? null,
+    firmware: null, resolution: printer ? 'resolved' : 'pending', knowledgeStatus: printer?.knowledgeStatus ?? null,
+  };
 }
 
 export function normalizeSymptoms(message: string): string[] {
@@ -72,7 +76,7 @@ export function routeDiagnosticQuestion(input: {
   const { deviceContext, symptoms, classification } = input;
   if (deviceContext.resolution === 'pending') {
     return { id: 'printer-model', system: 'generic', question: '어떤 프린터를 사용하고 있나요?',
-      choices: ['Q2', 'Plus4', 'Max4', 'X-Max3', '기타'].map((label) => ({ label, value: label.toLowerCase() })) };
+      choices: [] };
   }
   if (!symptoms.length || classification.state !== 'classified' || !classification.primarySystem) {
     return { id: 'generic-problem-area', system: 'generic', question: '문제가 가장 두드러지는 부분을 선택해주세요.', choices: [
@@ -105,7 +109,22 @@ function assistantCopy(device: DeviceContext, classification: DiagnosticClassifi
   if (device.resolution === 'pending') return '증상 신호를 유지한 채 프린터 모델을 먼저 확인하겠습니다.';
   if (classification.primarySystem === 'xy_motion') return 'VFA로 의심되는 표면 패턴을 확인했습니다. X/Y 양쪽에서 나타난다면 모션 계통과 출력 품질 범위부터 확인하겠습니다.';
   if (classification.primarySystem === 'extrusion') return '압출 계통의 문제 패턴이 감지되었습니다. 원인을 좁히기 위해 한 가지 상태를 확인하겠습니다.';
-  return 'QIDI Q2를 사용 중인 것으로 확인했습니다. 문제 계통을 정하기 위해 증상이 가장 두드러지는 부분을 확인하겠습니다.';
+  return `QIDI ${device.model}를 사용 중인 것으로 확인했습니다. 문제 계통을 정하기 위해 증상이 가장 두드러지는 부분을 확인하겠습니다.`;
+}
+
+function attachOfficialKnowledge(response: QISResponse): QISResponse {
+  const officialSources = retrieveOfficialSources({
+    printerId: response.deviceContext.printerId,
+    text: response.retainedUserInput,
+    symptoms: response.symptoms,
+    system: response.classification.primarySystem,
+  });
+  const sourceIds = officialSources.map((source) => source.id);
+  return {
+    ...response,
+    officialSources,
+    candidates: response.candidates.map((candidate) => ({ ...candidate, sourceSupport: sourceIds })),
+  };
 }
 
 export function analyzeDemoMessage(message: string, context: AnalyzeContext = {}): QISResponse {
@@ -122,7 +141,20 @@ export function analyzeDemoMessage(message: string, context: AnalyzeContext = {}
     officialSources: [], officialProcedure: null,
     uiTransition: deviceContext.resolution === 'pending' ? 'none' : 'activate_diagnosis',
   };
-  return validateOfficialClaims(response);
+  return validateOfficialClaims(attachOfficialKnowledge(response));
+}
+
+export function reevaluateDiagnosis(current: QISResponse): QISResponse {
+  const refreshed = analyzeDemoMessage(current.retainedUserInput, { printerId: current.deviceContext.printerId });
+  return validateOfficialClaims({
+    ...refreshed,
+    mode: current.mode,
+    evidence: current.evidence,
+    followUp: current.followUp,
+    officialProcedure: current.officialProcedure,
+    assistantMessage: current.assistantMessage,
+    uiTransition: 'none',
+  });
 }
 
 function nextVfaQuestion(): DiagnosticQuestion {
@@ -136,25 +168,25 @@ function nextVfaQuestion(): DiagnosticQuestion {
 export function applyDemoAnswer(current: QISResponse, answer: string): QISResponse {
   if (current.followUp?.system === 'generic' && current.followUp.id === 'generic-problem-area') {
     const signal = answer === 'area_extrusion' ? '필라멘트 압출' : answer === 'area_motion' ? '축 이동 진동' : answer === 'area_surface_pattern' ? 'VFA 표면 반복 패턴' : '';
-    return analyzeDemoMessage(`${current.retainedUserInput} ${signal}`, { printerModel: current.deviceContext.model });
+    return analyzeDemoMessage(`${current.retainedUserInput} ${signal}`, { printerId: current.deviceContext.printerId });
   }
   if (current.followUp?.system === 'xy_motion') {
     const candidates = current.candidates.map((candidate, index) => ({ ...candidate,
       score: index === 0 ? Math.min(candidate.score + 0.08, 0.95) : candidate.score,
       evidenceFor: index === 0 ? [...new Set([...candidate.evidenceFor, answer])] : candidate.evidenceFor }));
-    return validateOfficialClaims({ ...current, mode: 'diagnostic',
+    return validateOfficialClaims(attachOfficialKnowledge({ ...current, mode: 'diagnostic',
       assistantMessage: current.followUp.id === 'vfa-pattern-scope'
         ? '축 방향 정보를 반영했습니다. 패턴이 속도 변화에 따라 달라지는지 확인하면 가능한 영역을 더 좁힐 수 있습니다.'
         : 'VFA 관련 관찰 결과를 반영했습니다. 아직 검증된 QIDI 공식 Source가 없어 정비 절차는 생성하지 않습니다.',
       candidates, followUp: current.followUp.id === 'vfa-pattern-scope' ? nextVfaQuestion() : null,
-      evidence: [...current.evidence, { label: answer, classification: 'QIS_ANALYSIS' }], uiTransition: 'none' });
+      evidence: [...current.evidence, { label: answer, classification: 'QIS_ANALYSIS' }], uiTransition: 'none' }));
   }
   const confirmed = answer === 'clicking_confirmed';
   const candidates = current.candidates.map((candidate, index) => ({ ...candidate,
     matchLevel: (index === 0 && confirmed ? 'strong' : candidate.matchLevel) as typeof candidate.matchLevel,
     score: index === 0 && confirmed ? 0.91 : candidate.score,
     evidenceFor: index === 0 && confirmed ? [...new Set([...candidate.evidenceFor, 'clicking_confirmed'])] : candidate.evidenceFor }));
-  return validateOfficialClaims({ ...current, mode: 'repair',
+  return validateOfficialClaims(attachOfficialKnowledge({ ...current, mode: 'repair',
     assistantMessage: '현재 관찰된 증상은 압출 경로의 기계적 저항 가능성과 일치합니다. 아래 화면은 UI 검증용 데모이며 실제 정비 지침이 아닙니다.',
-    candidates, followUp: null, evidence: [...current.evidence, { label: answer, classification: 'QIS_ANALYSIS' }], uiTransition: 'open_repair' });
+    candidates, followUp: null, evidence: [...current.evidence, { label: answer, classification: 'QIS_ANALYSIS' }], uiTransition: 'open_repair' }));
 }
