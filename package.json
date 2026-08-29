@@ -11,6 +11,7 @@
     "start": "vinext start",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "typecheck": "tsc --noEmit",
+    "test:diagnostic": "vitest run --config vitest.config.ts tests/diagnostic",
     "test:crawler": "python -m unittest discover -s tests/unit -p test_*.py"
   },
   "dependencies": {
@@ -35,6 +36,7 @@
     "typescript": "5.9.3",
     "vinext": "1.0.0-beta.3",
     "vite": "8.0.13",
+    "vitest": "4.0.18",
     "wrangler": "4.92.0"
   },
   "type": "module"

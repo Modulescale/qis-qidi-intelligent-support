@@ -1,12 +1,14 @@
 # QIS — QIDI Intelligent Support
 
-QIS is a QIDI printer diagnostic support system: chat first, diagnosis second, evidence always. V1 focuses on QIDI Q2 and separates AI analysis from source-backed official information.
+QIS is a QIDI printer diagnostic support system: chat first, diagnosis second, evidence always. V1.1 focuses on QIDI Q2 and separates QIS analysis from source-backed official information.
 
 ## Current product slice
 
 - Korean-first landing and conversation UI
 - Explicit UI state machine: idle → conversation → diagnostic → repair → resolution → escalation
-- Q2, extrusion, clicking and no-extrusion extraction in the local demo adapter
+- Explicit `pending` / `classified` / `needs_clarification` classification states
+- Q2 extrusion and VFA/XY-motion symptom routing in the local demo adapter
+- Subsystem question guardrails: no extrusion question before an extrusion classification
 - Guided diagnostic choices, candidate updates and procedure navigation
 - Persistent demo session in browser storage
 - Copy/download support summary
@@ -37,6 +39,7 @@ Run `python services/crawler/qidi_crawler.py <QIDI_WIKI_URL> --output work/page.
 - `pnpm typecheck`
 - `pnpm lint`
 - `pnpm build`
+- `pnpm test:diagnostic`
 - `python -m unittest discover -s tests/unit -p "test_*.py"`
 
 Retrieval fixtures remain pending until the first real crawl is reviewed. Synthetic expected answers are intentionally not labelled official.
@@ -45,6 +48,6 @@ Retrieval fixtures remain pending until the first real crawl is reviewed. Synthe
 
 The frontend demo is Cloudflare/Sites compatible. The supplied PostgreSQL connection is for a separately deployed API/worker; hosted Sites cannot connect to PostgreSQL over raw TCP. Keep official-claim output disabled until the production knowledge API returns validated sources.
 
-## Brand asset
+## Brand hierarchy
 
-The requested logo image was not present in the workspace. `Brand` exposes a conservative asset slot; replace it with `public/brand/qis-logo.png` when the source-of-truth file is supplied.
+ModuleScale is the parent brand in the global header. QIS is the product brand on the landing surface. The supplied source assets are stored under `public/brand/` and are also used for social preview metadata.

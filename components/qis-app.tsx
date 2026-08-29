@@ -1,7 +1,9 @@
 'use client';
 
+import Image from 'next/image';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { analyzeDemoMessage, applyDemoAnswer, DEMO_QUERY } from '@/lib/qis/demo-engine';
+import { isQISResponse } from '@/lib/qis/contracts';
 import type { QISMode, QISResponse } from '@/lib/qis/contracts';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string };
@@ -16,7 +18,13 @@ const PROCEDURE_STEPS = [
 const symptomLabels: Record<string, string> = {
   extruder_clicking: '딱딱거리는 소리', no_extrusion: '필라멘트 미출력', clicking_confirmed: '클릭음 재현', unclassified: '분류 대기',
   motor_turns_silent: '모터 회전 · 무소음', gear_not_moving: '기어 미동작', unknown: '사용자 확인 불가',
+  vfa_surface_artifact: 'VFA', x_axis_surface_artifact: 'X-axis', y_axis_surface_artifact: 'Y-axis',
+  periodic_vertical_artifact: '주기적 세로 패턴', vfa_both_axes: 'X/Y 양축 패턴', vfa_x_dominant: 'X축 우세',
+  vfa_y_dominant: 'Y축 우세', vfa_axis_unknown: '축 방향 미확인', vfa_reduces_with_speed: '저속에서 감소',
+  vfa_same_at_low_speed: '저속에서도 동일', vfa_speed_untested: '속도 비교 전',
 };
+
+const systemLabels: Record<string, string> = { extrusion: 'Extrusion', xy_motion: 'XY Motion', print_quality: 'Print Quality', generic: 'Clarification' };
 
 function makeId() { return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
 
@@ -36,6 +44,10 @@ export function QISApp() {
       const saved = localStorage.getItem('qis-demo-session');
       if (!saved) return;
       const session = JSON.parse(saved) as StoredSession;
+      if (session.response && !isQISResponse(session.response)) {
+        localStorage.removeItem('qis-demo-session');
+        return;
+      }
       // Browser storage is the external demo session source; hydrate it once.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setMessages(session.messages ?? []); setResponse(session.response ?? null);
@@ -65,7 +77,7 @@ export function QISApp() {
         setMessages((current) => [...current, { id: makeId(), role: 'user', content: label }, { id: makeId(), role: 'assistant', content: unsupported.assistantMessage }]);
         setResponse(unsupported); return;
       }
-      const next = analyzeDemoMessage(`Q2 ${messages.at(-2)?.content ?? ''}`);
+      const next = analyzeDemoMessage(response.retainedUserInput, { printerModel: 'Q2' });
       setMessages((current) => [...current, { id: makeId(), role: 'user', content: label }, { id: makeId(), role: 'assistant', content: next.assistantMessage }]);
       setResponse(next); return;
     }
@@ -108,7 +120,7 @@ export function QISApp() {
       <Header mode={mode} reset={resetSession} />
       {response?.uiTransition === 'activate_diagnosis' && <div className="activation-toast"><span /> Diagnostic pattern detected</div>}
       <div className={`workspace-grid ${mode === 'repair' || mode === 'resolution' ? 'with-procedure' : ''}`}>
-        <ChatPanel messages={messages} draft={draft} setDraft={setDraft} submit={submitMessage} followUp={mode === 'diagnostic' ? response?.followUp ?? null : null} onChoice={selectChoice} />
+        <ChatPanel messages={messages} draft={draft} setDraft={setDraft} submit={submitMessage} followUp={mode === 'conversation' || mode === 'diagnostic' ? response?.followUp ?? null : null} onChoice={selectChoice} />
         {(mode === 'repair' || mode === 'resolution') && <ProcedurePanel step={procedureStep} setStep={setProcedureStep} finish={finishProcedure} resolution={mode === 'resolution'} onResolve={resolveIssue} />}
         {mode === 'escalation' && <EscalationPanel summary={summary} copied={copied} copy={copySummary} download={downloadSummary} />}
         {response && mode !== 'conversation' && mode !== 'escalation' && <DiagnosisPanel response={response} open={diagnosisOpen} close={() => setDiagnosisOpen(false)} />}
@@ -120,8 +132,8 @@ export function QISApp() {
 
 function Landing({ draft, setDraft, submit }: { draft: string; setDraft: (value: string) => void; submit: (event: FormEvent<HTMLFormElement>) => void }) {
   return <main className="landing-shell"><div className="ambient ambient-one"/><div className="ambient ambient-two"/>
-    <header className="topbar"><Brand/><div className="topbar-status"><span className="status-dot"/>Q2 support preview</div></header>
-    <section className="hero"><div className="eyebrow"><span/> QIDI 공식 문서 기반 진단</div><div className="hero-mark">QIS</div>
+    <header className="topbar"><ModuleScaleBrand/><div className="topbar-status"><span className="status-dot"/>Q2 support preview</div></header>
+    <section className="hero"><div className="eyebrow"><span/> QIDI 공식 문서 기반 진단</div><QISLogo/>
       <h1>프린터 문제를 이야기해주세요.</h1><p>증상을 이해하고 원인을 좁힌 뒤,<br className="desktop-break"/> QIDI 공식 기술 문서를 근거로 해결 과정을 안내합니다.</p>
       <Composer draft={draft} setDraft={setDraft} submit={submit} large/>
       <button className="demo-query" onClick={() => setDraft(DEMO_QUERY)}>예시 증상으로 시작하기 <span>→</span></button>
@@ -129,15 +141,22 @@ function Landing({ draft, setDraft, submit }: { draft: string; setDraft: (value:
     </section><footer className="landing-footer"><span>DEMO MODE</span><p>Knowledge backend가 연결되기 전까지 공식 지침으로 표시하지 않습니다.</p></footer></main>;
 }
 
-function Brand() { return <div className="brand-lockup" aria-label="QIS, QIDI Intelligent Support"><div className="brand-slot">QIS</div><div><strong>QIS</strong><span>QIDI INTELLIGENT SUPPORT</span></div></div>; }
+function ModuleScaleBrand() {
+  return <div className="modulescale-brand" aria-label="ModuleScale"><Image src="/brand/modulescale-logo-white.png" alt="ModuleScale" width={1154} height={363} priority/></div>;
+}
+
+function QISLogo() {
+  return <div className="qis-hero-logo"><Image src="/brand/qis-logo.png" alt="QIS — QIDI Intelligent Support" width={1254} height={1254} priority unoptimized/></div>;
+}
+
 function Header({ mode, reset }: { mode: QISMode; reset: () => void }) {
-  return <header className="workspace-header"><Brand/><div className="session-state"><span className={`mode-dot dot-${mode}`}/><div><small>SESSION STATE</small><strong>{mode.toUpperCase()}</strong></div></div><button className="text-button" onClick={reset}>새 진단</button></header>;
+  return <header className="workspace-header"><ModuleScaleBrand/><div className="session-state"><span className={`mode-dot dot-${mode}`}/><div><small>SESSION STATE</small><strong>{mode.toUpperCase()}</strong></div></div><button className="text-button" onClick={reset}>새 진단</button></header>;
 }
 
 function ChatPanel({ messages, draft, setDraft, submit, followUp, onChoice }: { messages: Message[]; draft: string; setDraft: (value:string)=>void; submit:(event:FormEvent<HTMLFormElement>)=>void; followUp: QISResponse['followUp']; onChoice:(value:string,label:string)=>void }) {
   return <section className="chat-panel"><div className="panel-heading"><span>CONVERSATION</span><small>{messages.length} messages</small></div>
     <div className="message-list">{messages.map((message) => <article className={`message ${message.role}`} key={message.id}><div className="message-role">{message.role === 'user' ? 'YOU' : 'QIS'}</div><p>{message.content}</p></article>)}
-      {followUp && <div className="question-card"><div className="question-kicker"><span/> GUIDED CHECK</div><h2>{followUp.question}</h2><div className="choice-list">{followUp.choices.map((choice,index)=><button key={choice.value} onClick={()=>onChoice(choice.value,choice.label)}><small>0{index+1}</small><span>{choice.label}</span><b>→</b></button>)}</div></div>}
+      {followUp && <div className="question-card"><div className="question-kicker"><span/> GUIDED CHECK · {systemLabels[followUp.system].toUpperCase()}</div><h2>{followUp.question}</h2><div className="choice-list">{followUp.choices.map((choice,index)=><button key={choice.value} onClick={()=>onChoice(choice.value,choice.label)}><small>0{index+1}</small><span>{choice.label}</span><b>→</b></button>)}</div></div>}
     </div><div className="compact-composer"><Composer draft={draft} setDraft={setDraft} submit={submit}/></div></section>;
 }
 
@@ -149,11 +168,13 @@ function Composer({ draft, setDraft, submit, large=false }: { draft:string; setD
 
 function DiagnosisPanel({ response, open, close }: { response: QISResponse; open:boolean; close:()=>void }) {
   return <aside className={`diagnosis-panel ${open?'sheet-open':''}`}><button className="sheet-close" onClick={close} aria-label="닫기">×</button>
-    <div className="panel-heading"><span>DIAGNOSIS</span><small>AI ANALYSIS</small></div>
-    <div className="device-block"><small>PRINTER IDENTIFIED</small><div><span className="device-icon">Q2</span><div><strong>{response.deviceContext.model ?? '확인 필요'}</strong><p>{response.system ? `${response.system[0].toUpperCase()}${response.system.slice(1)} system` : 'System pending'}</p></div></div></div>
-    <div className="diagnosis-section"><h3>관찰된 증상 <small>{response.symptoms.length}</small></h3><div className="symptom-chips">{response.symptoms.map((symptom)=><span key={symptom}><i/> {symptomLabels[symptom] ?? symptom}</span>)}</div></div>
-    <div className="diagnosis-section"><h3>후보 원인</h3><div className="candidate-list">{response.candidates.map((candidate)=><div className={`candidate candidate-${candidate.status}`} key={candidate.cause}><div><span>{candidate.status==='failed'?'FAILED':candidate.matchLevel.toUpperCase()}</span><strong>{candidate.label}</strong></div><div className="match-bars">{[1,2,3].map((bar)=><i className={candidate.score*3>=bar?'active':''} key={bar}/>)}</div></div>)}</div></div>
-    <div className="source-separation"><div><span className="analysis-badge">AI ANALYSIS</span><p>사용자 증상에서 구조화한 판단입니다.</p></div><div className="official-empty"><span>QIDI OFFICIAL</span><strong>공식 Source 대기</strong><p>Wiki 수집 전에는 공식 절차를 표시하지 않습니다.</p></div></div>
+    <div className="panel-heading"><span>DIAGNOSIS</span><small>QIS ANALYSIS</small></div>
+    <div className="device-block"><small>DEVICE</small><div><span className="device-icon">{response.deviceContext.model ?? '?'}</span><div><strong>QIDI {response.deviceContext.model ?? '확인 필요'}</strong><p>{response.deviceContext.resolution === 'resolved' ? 'Device context resolved' : 'Device context pending'}</p></div></div></div>
+    <div className="assessment-block"><small>CURRENT ASSESSMENT</small><strong>{response.classification.primarySystem ? systemLabels[response.classification.primarySystem] : 'System Pending'}</strong><p>{response.classification.primarySystem === 'xy_motion' ? 'VFA · Print Quality' : response.classification.label}</p><span>{response.classification.state.replace('_',' ').toUpperCase()}</span></div>
+    <div className="diagnosis-section"><h3>OBSERVED <small>{response.symptoms.length}</small></h3><div className="symptom-chips">{response.symptoms.length ? response.symptoms.map((symptom)=><span key={symptom}><i/> {symptomLabels[symptom] ?? symptom}</span>) : <span className="muted-chip">분류할 증상 확인 중</span>}</div></div>
+    <div className="diagnosis-section"><h3>POSSIBLE AREAS</h3><div className="candidate-list">{response.candidates.length ? response.candidates.map((candidate)=><div className={`candidate candidate-${candidate.status}`} key={candidate.cause}><div><span>{candidate.status==='failed'?'FAILED':candidate.matchLevel.toUpperCase()}</span><strong>{candidate.label}</strong></div><div className="match-bars">{[1,2,3].map((bar)=><i className={candidate.score*3>=bar?'active':''} key={bar}/>)}</div></div>) : <p className="empty-state">분류 후 가능한 영역을 표시합니다.</p>}</div></div>
+    <div className="diagnosis-section"><h3>EVIDENCE <small>{response.evidence.length}</small></h3><div className="evidence-list">{response.evidence.length ? response.evidence.map((item,index)=><span key={`${item.label}-${index}`}>{symptomLabels[item.label] ?? item.label}</span>) : <p className="empty-state">아직 확인된 Evidence가 없습니다.</p>}</div></div>
+    <div className="source-separation"><div><span className="analysis-badge">QIS ANALYSIS</span><p>사용자가 제공한 증상과 현재 진단 상태를 기반으로 한 QIS의 분석입니다. QIDI 공식 지침과 별개입니다.</p></div><div className="official-empty"><span>QIDI OFFICIAL</span><strong>No verified source yet</strong><p>QIS는 공식 문서가 확인되기 전까지 QIDI 공식 해결 절차를 생성하지 않습니다.</p></div></div>
   </aside>;
 }
 
