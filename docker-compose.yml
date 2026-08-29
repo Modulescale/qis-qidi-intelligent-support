@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: qis
+      POSTGRES_USER: qis
+      POSTGRES_PASSWORD: qis_local_only
+    ports: ["5432:5432"]
+    volumes:
+      - qis_pg_data:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qis -d qis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  qis_pg_data:

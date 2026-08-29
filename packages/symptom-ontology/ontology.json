@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "categories": {
+    "extrusion": {
+      "symptoms": ["no_extrusion", "intermittent_extrusion", "extruder_clicking", "grinding_filament", "under_extrusion"],
+      "possible_causes": ["nozzle_clog", "hotend_clog", "extruder_gear_jam", "insufficient_temperature", "filament_path_issue"]
+    },
+    "hotend": { "symptoms": [], "possible_causes": [] },
+    "first_layer": { "symptoms": [], "possible_causes": [] },
+    "bed_z": { "symptoms": [], "possible_causes": [] },
+    "xy_motion": { "symptoms": [], "possible_causes": [] },
+    "cooling": { "symptoms": [], "possible_causes": [] },
+    "electronics": { "symptoms": [], "possible_causes": [] },
+    "firmware": { "symptoms": [], "possible_causes": [] },
+    "network": { "symptoms": [], "possible_causes": [] },
+    "camera": { "symptoms": [], "possible_causes": [] },
+    "slicer": { "symptoms": [], "possible_causes": [] },
+    "qidi_box": { "symptoms": [], "possible_causes": [] },
+    "print_quality": { "symptoms": [], "possible_causes": [] },
+    "mechanical": { "symptoms": [], "possible_causes": [] },
+    "other": { "symptoms": ["unclassified"], "possible_causes": [] }
+  }
+}

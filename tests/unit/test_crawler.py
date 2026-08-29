@@ -1,0 +1,25 @@
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from services.crawler.qidi_crawler import canonicalize, parse_page
+from services.indexer.chunker import chunk_blocks
+
+class CrawlerTests(unittest.TestCase):
+    def test_rejects_external_domain(self):
+        with self.assertRaises(ValueError): canonicalize("https://example.com/q2")
+
+    def test_preserves_heading_image_paragraph_order(self):
+        html = "<title>Q2 Test</title><h1>Troubleshooting</h1><p>Check the path.</p><img src='/a.png' alt='Path'><h2>Step 1</h2><p>Observe.</p>"
+        page = parse_page("https://wiki.qidi3d.com/en/Q2/test", html)
+        self.assertEqual([b.kind for b in page.blocks], ["heading", "paragraph", "image", "heading", "paragraph"])
+        self.assertEqual(page.printer_model, "Q2")
+
+    def test_chunks_keep_parent_context(self):
+        blocks = [{"kind":"heading","text":"Troubleshooting","level":1},{"kind":"heading","text":"Step 1","level":2},{"kind":"paragraph","text":"Observe."}]
+        chunks = chunk_blocks(blocks, document_title="Q2 Test", printer_model="Q2", source_url="https://wiki.qidi3d.com/en/Q2/test")
+        self.assertIn("Q2 Test > Troubleshooting > Step 1", chunks[0].content)
+
+if __name__ == "__main__": unittest.main()

@@ -1,0 +1,10 @@
+[
+  {
+    "query": "Q2 exact wiki-backed extrusion query — populate after first verified crawl",
+    "printer": "Q2",
+    "expected_document": null,
+    "expected_section": null,
+    "must_include_sources": true,
+    "status": "pending_verified_crawl"
+  }
+]
