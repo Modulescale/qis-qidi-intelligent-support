@@ -1,10 +1,12 @@
 [
   {
-    "query": "Q2 exact wiki-backed extrusion query — populate after first verified crawl",
+    "query": "익스트루더에서 딱딱 소리가 나며 필라멘트 로드가 되지 않음",
     "printer": "Q2",
-    "expected_document": null,
-    "expected_section": null,
+    "expected_document": "Q2 Filament Clogging",
+    "expected_section": "Steps to Clear a Clogged Extruder",
     "must_include_sources": true,
-    "status": "pending_verified_crawl"
+    "must_include_procedure": true,
+    "must_include_image": true,
+    "status": "verified_crawl"
   }
 ]

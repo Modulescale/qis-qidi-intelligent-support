@@ -17,3 +17,16 @@ export function enforcePrinterBoundary(query: RetrievalQuery, hits: RetrievalHit
 export function validateEvidence(hits: RetrievalHit[]): RetrievalHit[] {
   return hits.filter((hit) => Boolean(hit.sourceUrl && hit.documentId && hit.sectionId));
 }
+
+export function rankRetrievalHits(query: RetrievalQuery, hits: RetrievalHit[]): RetrievalHit[] {
+  const bounded = validateEvidence(enforcePrinterBoundary(query, hits));
+  if (!query.exactError?.trim()) return bounded;
+  const exact = query.exactError.toLowerCase();
+  const exactMatches: RetrievalHit[] = [];
+  const fallback: RetrievalHit[] = [];
+  for (const hit of bounded) {
+    if (hit.content.toLowerCase().includes(exact)) exactMatches.push({ ...hit, exactMatch: true });
+    else fallback.push({ ...hit, exactMatch: false });
+  }
+  return [...exactMatches, ...fallback];
+}

@@ -23,6 +23,7 @@ class Block:
     level: int | None = None
     url: str | None = None
     caption: str | None = None
+    ordered: bool | None = None
     position: int = 0
 
 
@@ -50,6 +51,8 @@ class WikiHTMLParser(HTMLParser):
         self._level: int | None = None
         self._text: list[str] = []
         self._ignored = 0
+        self._list_stack: list[str] = []
+        self._last_image_index: int | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attrs_dict = dict(attrs)
@@ -59,12 +62,18 @@ class WikiHTMLParser(HTMLParser):
         if self._ignored:
             return
         if tag == "a" and attrs_dict.get("href"):
-            self.links.append(urllib.parse.urljoin(self.base_url, attrs_dict["href"]))
-        if tag in {"title", "p", "li", "th", "td", "blockquote"} or (len(tag) == 2 and tag.startswith("h") and tag[1].isdigit()):
+            link = urllib.parse.urljoin(self.base_url, attrs_dict["href"])
+            self.links.append(link)
+            if urllib.parse.urlsplit(link).hostname in {"youtube.com", "www.youtube.com", "youtu.be"}:
+                self.blocks.append(Block("video", url=link, position=len(self.blocks)))
+        if tag in {"ol", "ul"}:
+            self._list_stack.append(tag)
+        if tag in {"title", "p", "li", "th", "td", "blockquote", "figcaption"} or (len(tag) == 2 and tag.startswith("h") and tag[1].isdigit()):
             self._tag, self._text = tag, []
             self._level = int(tag[1]) if tag.startswith("h") else None
         elif tag == "img" and attrs_dict.get("src"):
             self.blocks.append(Block("image", url=urllib.parse.urljoin(self.base_url, attrs_dict["src"]), caption=attrs_dict.get("alt"), position=len(self.blocks)))
+            self._last_image_index = len(self.blocks) - 1
         elif tag in {"iframe", "video"} and (attrs_dict.get("src") or attrs_dict.get("data-src")):
             source = attrs_dict.get("src") or attrs_dict.get("data-src")
             self.blocks.append(Block("video", url=urllib.parse.urljoin(self.base_url, source or ""), position=len(self.blocks)))
@@ -77,14 +86,19 @@ class WikiHTMLParser(HTMLParser):
         if tag in {"script", "style", "nav", "footer"} and self._ignored:
             self._ignored -= 1
             return
+        if tag in {"ol", "ul"} and self._list_stack:
+            self._list_stack.pop()
         if self._ignored or tag != self._tag:
             return
         text = " ".join(" ".join(self._text).split())
         if tag == "title":
             self.title = text
+        elif tag == "figcaption" and text and self._last_image_index is not None:
+            self.blocks[self._last_image_index].caption = text
         elif text:
             kind = "heading" if tag.startswith("h") else "list_item" if tag == "li" else "table_cell" if tag in {"th", "td"} else "warning" if tag == "blockquote" else "paragraph"
-            self.blocks.append(Block(kind, text=text, level=self._level, position=len(self.blocks)))
+            ordered = bool(self._list_stack and self._list_stack[-1] == "ol") if tag == "li" else None
+            self.blocks.append(Block(kind, text=text, level=self._level, ordered=ordered, position=len(self.blocks)))
         self._tag, self._text, self._level = None, [], None
 
 

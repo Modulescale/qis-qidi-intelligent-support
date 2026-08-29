@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from services.crawler.qidi_crawler import QidiCrawler  # noqa: E402
 from services.indexer.chunker import chunk_blocks, serialise  # noqa: E402
+from services.indexer.procedure_extractor import extract_procedures  # noqa: E402
 
 
 def stable_id(value: str) -> str:
@@ -33,8 +34,10 @@ def main() -> None:
             printer = printers.get(printer_id) if printer_id else None
             model = printer["canonicalName"] if printer else "COMMON"
             page.printer_model = model if printer else None
+            document_id = stable_id(page.canonical_url)
+            ordered_blocks = [block.__dict__ for block in page.blocks]
             chunks = serialise(chunk_blocks(
-                [block.__dict__ for block in page.blocks],
+                ordered_blocks,
                 document_title=page.page_title,
                 printer_model=printer_id or "common",
                 source_url=page.canonical_url,
@@ -44,7 +47,7 @@ def main() -> None:
                 chunk["content"] = chunk["content"][:800]
                 chunk["knowledgeScope"] = entry["scope"]
             documents.append({
-                "id": stable_id(page.canonical_url),
+                "id": document_id,
                 "printerId": printer_id,
                 "printerModel": model,
                 "knowledgeScope": entry["scope"],
@@ -52,7 +55,15 @@ def main() -> None:
                 "url": page.canonical_url,
                 "contentHash": page.content_hash,
                 "lastSynced": page.last_crawled_at,
+                "blocks": ordered_blocks,
                 "chunks": chunks,
+                "procedures": extract_procedures(
+                    ordered_blocks,
+                    document_id=document_id,
+                    document_title=page.page_title.replace(" | QIDI Wiki", ""),
+                    printer_id=printer_id,
+                    source_url=page.canonical_url,
+                ),
             })
         except Exception as error:  # keep sync report explicit instead of silently dropping pages
             failures.append({"url": url, "error": str(error)})
@@ -73,6 +84,9 @@ def main() -> None:
         "stats": {
             "documents": len(documents),
             "chunks": sum(len(document["chunks"]) for document in documents),
+            "procedures": sum(len(document["procedures"]) for document in documents),
+            "images": sum(sum(1 for block in document["blocks"] if block["kind"] == "image") for document in documents),
+            "videos": sum(sum(1 for block in document["blocks"] if block["kind"] == "video") for document in documents),
             "failed": len(failures),
         },
         "byPrinter": by_printer,

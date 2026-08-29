@@ -6,7 +6,7 @@ export type QISMode = (typeof QIS_MODES)[number];
 export type ClassificationState = (typeof CLASSIFICATION_STATES)[number];
 export type DiagnosticSystem = (typeof DIAGNOSTIC_SYSTEMS)[number];
 export type QuestionSystem = DiagnosticSystem | 'generic';
-export type EvidenceClass = 'OFFICIAL_QIDI' | 'QIS_ANALYSIS' | 'UNVERIFIED';
+export type EvidenceClass = 'OFFICIAL_QIDI' | 'QIS_ANALYSIS' | 'USER_EVIDENCE' | 'UNVERIFIED';
 export type MatchLevel = 'strong' | 'possible' | 'low';
 export type DeviceResolution = 'resolved' | 'explicitly_unknown' | 'pending';
 
@@ -49,10 +49,35 @@ export interface OfficialSource {
   classification: 'OFFICIAL_QIDI';
 }
 
+export interface OfficialProcedureStep {
+  index: number;
+  title: string;
+  body: string;
+  imageUrl: string | null;
+  imageCaption: string | null;
+  warning: string | null;
+  videoUrl: string | null;
+  sourcePosition: number;
+}
+
 export interface OfficialProcedure {
   id: string;
-  title: string;
-  sourceIds: string[];
+  sourceType: 'OFFICIAL_QIDI';
+  printerId: string;
+  documentId: string;
+  documentTitle: string;
+  sectionHierarchy: string[];
+  sectionTitle: string;
+  sourceUrl: string;
+  videoUrls: string[];
+  steps: OfficialProcedureStep[];
+}
+
+export interface ErrorStringEvidence {
+  type: 'error_string';
+  raw: string;
+  normalized: string;
+  classification: 'USER_EVIDENCE';
 }
 
 export interface DiagnosticChoice { label: string; value: string; hint?: string; }
@@ -74,6 +99,7 @@ export interface QISResponse {
   candidates: CandidateCause[];
   followUp: DiagnosticQuestion | null;
   evidence: Array<{ label: string; classification: EvidenceClass }>;
+  exactErrorStrings: ErrorStringEvidence[];
   officialSources: OfficialSource[];
   officialProcedure: OfficialProcedure | null;
   uiTransition: 'none' | 'activate_diagnosis' | 'open_repair' | 'ask_resolution' | 'open_escalation';
@@ -88,7 +114,8 @@ export function isQISResponse(value: unknown): value is QISResponse {
     candidate.deviceContext?.brand === 'QIDI' && 'printerId' in candidate.deviceContext &&
     candidate.classification && CLASSIFICATION_STATES.includes(candidate.classification.state) &&
     Array.isArray(candidate.symptoms) && Array.isArray(candidate.candidates) &&
-    Array.isArray(candidate.evidence) && Array.isArray(candidate.officialSources)
+    Array.isArray(candidate.evidence) && Array.isArray(candidate.officialSources) &&
+    Array.isArray(candidate.exactErrorStrings ?? [])
   );
 }
 
@@ -105,6 +132,7 @@ export function getInvalidStateReasons(response: QISResponse): string[] {
   }
   if (!response.symptoms.length && response.candidates.length) reasons.push('candidate_without_symptom');
   if (!response.officialSources.length && response.officialProcedure) reasons.push('official_procedure_without_source');
+  if (response.mode === 'repair' && !isValidOfficialProcedure(response.officialProcedure)) reasons.push('repair_without_valid_official_procedure');
   return reasons;
 }
 
@@ -125,6 +153,9 @@ export function validateDiagnosticState(response: QISResponse): QISResponse {
   let safe = response;
   if (!safe.symptoms.length && safe.candidates.length) safe = { ...safe, candidates: [] };
   if (!safe.officialSources.length && safe.officialProcedure) safe = { ...safe, officialProcedure: null };
+  if (safe.mode === 'repair' && !isValidOfficialProcedure(safe.officialProcedure)) {
+    safe = { ...safe, mode: 'diagnostic', uiTransition: 'none' };
+  }
 
   const questionReasons = getInvalidStateReasons(safe).filter((reason) => reason.includes('question'));
   if (questionReasons.length) {
@@ -135,6 +166,17 @@ export function validateDiagnosticState(response: QISResponse): QISResponse {
     };
   }
   return safe;
+}
+
+export function isValidOfficialProcedure(procedure: OfficialProcedure | null): procedure is OfficialProcedure {
+  if (!procedure || procedure.sourceType !== 'OFFICIAL_QIDI' || !procedure.steps.length) return false;
+  try {
+    const source = new URL(procedure.sourceUrl);
+    if (source.protocol !== 'https:' || source.hostname !== 'wiki.qidi3d.com') return false;
+  } catch {
+    return false;
+  }
+  return procedure.steps.every((step, index) => step.index === index + 1 && Boolean(step.body.trim()));
 }
 
 export function validateOfficialClaims(response: QISResponse): QISResponse {

@@ -12,7 +12,7 @@
     "build": "vinext build",
     "build:vercel": "next build",
     "start": "vinext start",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern .vercel",
     "typecheck": "tsc --noEmit",
     "test:diagnostic": "vitest run --config vitest.config.ts tests/diagnostic",
     "test:crawler": "python -m unittest discover -s tests/unit -p test_*.py"

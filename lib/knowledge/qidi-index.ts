@@ -1,6 +1,7 @@
 import knowledgeData from '@/data/qidi-knowledge.json';
 import { getPrinterById } from '@/lib/printers/registry';
-import type { DiagnosticSystem, OfficialSource } from '@/lib/qis/contracts';
+import type { DiagnosticSystem, ErrorStringEvidence, OfficialProcedure, OfficialSource } from '@/lib/qis/contracts';
+import { isValidOfficialProcedure } from '@/lib/qis/contracts';
 
 type KnowledgeChunk = {
   id: string;
@@ -18,11 +19,12 @@ type KnowledgeDocument = {
   url: string;
   lastSynced: string;
   chunks: KnowledgeChunk[];
+  procedures?: OfficialProcedure[];
 };
 
 const index = knowledgeData as unknown as {
   generatedAt: string;
-  stats: { documents: number; chunks: number; failed: number };
+  stats: { documents: number; chunks: number; procedures?: number; images?: number; videos?: number; failed: number };
   byPrinter: Record<string, { documents: number; chunks: number }>;
   documents: KnowledgeDocument[];
 };
@@ -40,13 +42,14 @@ function termsFor(text: string, symptoms: string[], system: DiagnosticSystem | n
   return [...new Set(terms)];
 }
 
-function scoreDocument(document: KnowledgeDocument, terms: string[]) {
+function scoreDocument(document: KnowledgeDocument, terms: string[], exactErrors: ErrorStringEvidence[]) {
   let bestChunk: KnowledgeChunk | null = null;
   let bestScore = 0;
   const title = document.title.toLowerCase();
   for (const chunk of document.chunks) {
     const content = chunk.content.toLowerCase();
-    const score = terms.reduce((total, term) => total + (title.includes(term) ? 4 : 0) + (content.includes(term) ? 1 : 0), 0);
+    const exactScore = exactErrors.reduce((total, error) => total + (content.includes(error.raw.toLowerCase()) ? 1000 : 0), 0);
+    const score = exactScore + terms.reduce((total, term) => total + (title.includes(term) ? 4 : 0) + (content.includes(term) ? 1 : 0), 0);
     if (score > bestScore) { bestScore = score; bestChunk = chunk; }
   }
   return { score: bestScore, chunk: bestChunk };
@@ -65,13 +68,14 @@ export function retrieveOfficialSources(input: {
   symptoms: string[];
   system: DiagnosticSystem | null;
   limit?: number;
+  exactErrorStrings?: ErrorStringEvidence[];
 }): OfficialSource[] {
   const printer = getPrinterById(input.printerId);
   if (!printer) return [];
   const terms = termsFor(input.text, input.symptoms, input.system);
   return index.documents
     .filter((document) => document.printerId === printer.id && document.knowledgeScope === 'printer_specific')
-    .map((document) => ({ document, ...scoreDocument(document, terms) }))
+    .map((document) => ({ document, ...scoreDocument(document, terms, input.exactErrorStrings ?? []) }))
     .filter(({ document, score, chunk }) => score > 0 && chunk && isVerifiedWikiUrl(document.url))
     .sort((a, b) => b.score - a.score)
     .slice(0, input.limit ?? 2)
@@ -86,6 +90,25 @@ export function retrieveOfficialSources(input: {
       knowledgeScope: 'printer_specific',
       classification: 'OFFICIAL_QIDI',
     }));
+}
+
+export function retrieveOfficialProcedure(input: {
+  printerId: string | null;
+  sourceIds: string[];
+  system: DiagnosticSystem | null;
+}): OfficialProcedure | null {
+  if (!input.printerId) return null;
+  for (const sourceId of input.sourceIds) {
+    const document = index.documents.find((candidate) => candidate.id === sourceId && candidate.printerId === input.printerId);
+    const procedure = document?.procedures?.find((candidate) => {
+      if (!isValidOfficialProcedure(candidate)) return false;
+      if (input.system !== 'extrusion') return true;
+      const procedureText = `${candidate.documentTitle} ${candidate.sectionTitle} ${candidate.steps.map((step) => step.body).join(' ')}`.toLowerCase();
+      return /clog|filament|extrud|hotend|nozzle|막힘|필라멘트|압출/.test(procedureText);
+    }) ?? null;
+    if (procedure) return procedure;
+  }
+  return null;
 }
 
 export function getKnowledgeStats() {
