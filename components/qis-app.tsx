@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { analyzeDemoMessage, applyDemoAnswer, applyExactErrorEvidence, DEMO_QUERY } from '@/lib/qis/demo-engine';
 import type { ErrorStringEvidence, OfficialProcedure, QISMode, QISResponse } from '@/lib/qis/contracts';
 import { knowledgeStatusLabel, searchPrinters } from '@/lib/printers/registry';
@@ -16,7 +16,7 @@ type BrowserHistoryPayload = { history: DiagnosticSnapshot[]; currentLocalId: st
 const BROWSER_HISTORY_PREFIX = 'qis-browser-history:';
 
 const symptomLabels: Record<string, string> = {
-  extruder_clicking: '딱딱거리는 소리', no_extrusion: '필라멘트 미출력', clicking_confirmed: '클릭음 재현', unclassified: '분류 대기',
+  extrusion_issue: '필라멘트 압출', extruder_clicking: '딱딱거리는 소리', no_extrusion: '필라멘트 미출력', clicking_confirmed: '클릭음 재현', unclassified: '분류 대기',
   motor_turns_silent: '모터 회전 · 무소음', gear_not_moving: '기어 미동작', unknown: '사용자 확인 불가',
   vfa_surface_artifact: 'VFA', x_axis_surface_artifact: 'X-axis', y_axis_surface_artifact: 'Y-axis',
   periodic_vertical_artifact: '주기적 세로 패턴', vfa_both_axes: 'X/Y 양축 패턴', vfa_x_dominant: 'X축 우세',
@@ -187,7 +187,15 @@ export function QISApp() {
   function submitMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const content = draft.trim(); if (!content && !pendingAttachmentIds.length) return;
     const diagnosticInput = content || '진단 세션에 이미지를 첨부했습니다.';
-    const nextResponse = analyzeDemoMessage(diagnosticInput, { printerId: response?.deviceContext.printerId, exactErrorStrings });
+    const nextResponse = analyzeDemoMessage(diagnosticInput, {
+      printerId: response?.deviceContext.printerId,
+      previousSymptoms: response?.symptoms,
+      previousEvidence: response?.evidence,
+      previousAnswers: historyIndex >= 0 ? history[historyIndex]?.answeredQuestions : [],
+      previousClassification: response?.classification,
+      previousRetainedUserInput: response?.retainedUserInput,
+      exactErrorStrings,
+    });
     const attachmentNotice = pendingAttachmentIds.length
       ? '\n\n사진이 진단 세션에 첨부되었습니다. 현재 버전에서는 이미지 자동 판독 기능이 준비 중입니다.'
       : '';
@@ -242,7 +250,10 @@ export function QISApp() {
   function selectPrinter(printerId: string, label: string) {
     if (!response) return;
     const changed = Boolean(response.deviceContext.printerId && response.deviceContext.printerId !== printerId);
-    const analyzed = analyzeDemoMessage(response.retainedUserInput, { printerId, exactErrorStrings });
+    const analyzed = analyzeDemoMessage(response.retainedUserInput, {
+      printerId, previousSymptoms: response.symptoms, previousEvidence: response.evidence,
+      previousClassification: response.classification, exactErrorStrings,
+    });
     const nextResponse = changed ? { ...analyzed, evidence: response.evidence } : analyzed;
     const nextMessages = [...messages,
       makeMessage('user', changed ? `프린터 변경: ${label}` : label),
@@ -270,7 +281,10 @@ export function QISApp() {
     }
     const nextAttempts = attempts + 1;
     const nextResponse = nextAttempts >= 2 ? { ...response, mode: 'escalation' as const, uiTransition: 'open_escalation' as const }
-      : { ...analyzeDemoMessage(response.retainedUserInput, { printerId: response.deviceContext.printerId, exactErrorStrings }), candidates: response.candidates.map((candidate, index) => ({ ...candidate, status: index === 0 ? 'failed' as const : 'active' as const })) };
+      : { ...analyzeDemoMessage(response.retainedUserInput, {
+        printerId: response.deviceContext.printerId, previousSymptoms: response.symptoms,
+        previousEvidence: response.evidence, previousClassification: response.classification, exactErrorStrings,
+      }), candidates: response.candidates.map((candidate, index) => ({ ...candidate, status: index === 0 ? 'failed' as const : 'active' as const })) };
     const nextMessages = [...messages, makeMessage('assistant', nextAttempts >= 2 ? '현재 Evidence와 시도 결과를 지원팀 전달용 요약으로 정리했습니다.' : '현재 후보를 낮추고 다음 원인을 확인하겠습니다.')];
     commitState({ messages: nextMessages, response: nextResponse, procedureStep, attempts: nextAttempts, kind: 'resolution_failed' });
   }
@@ -330,7 +344,24 @@ function PrinterSelector({ onSelect }: { onSelect: (id: string, label: string) =
 
 function ChatPanel({ messages, attachments, pendingAttachments, draft, setDraft, submit, addAttachment, removeAttachment, addExactError, followUp, onChoice, onPrinterSelect }: { messages: QISMessage[]; attachments:ImageAttachment[]; pendingAttachments:ImageAttachment[]; draft: string; setDraft: (value:string)=>void; submit:(event:FormEvent<HTMLFormElement>)=>void; addAttachment:(file:File)=>void; removeAttachment:(id:string)=>void; addExactError:(raw:string)=>void; followUp: QISResponse['followUp']; onChoice:(value:string,label:string)=>void; onPrinterSelect:(id:string,label:string)=>void }) {
   const attachmentMap = new Map(attachments.map((attachment) => [attachment.id, attachment]));
-  return <section className="chat-panel"><div className="panel-heading"><span>CONVERSATION</span><small>{messages.length} messages</small></div><div className="message-list">{messages.map((message) => <article className={`message ${message.role}`} key={message.id}><div className="message-role">{message.role === 'user' ? 'YOU' : 'QIS'}</div><p>{message.content}</p>{message.attachmentIds.length > 0 && <div className="message-attachments">{message.attachmentIds.map((id) => { const attachment = attachmentMap.get(id); return attachment ? <figure key={id}><span className="attachment-preview" style={{ position:'relative' }}><Image src={attachment.previewUrl} alt={attachment.name} fill sizes="160px" unoptimized/></span><figcaption>{attachment.name}</figcaption></figure> : null; })}</div>}</article>)}{followUp?.id === 'printer-model' ? <div className="question-card printer-question"><PrinterSelector onSelect={onPrinterSelect}/></div> : followUp && <div className="question-card"><div className="question-kicker"><span/> GUIDED CHECK · {systemLabels[followUp.system].toUpperCase()}</div><h2>{followUp.question}</h2><div className="choice-list">{followUp.choices.map((choice,index)=><button key={choice.value} onClick={()=>onChoice(choice.value,choice.label)}><small>0{index+1}</small><span>{choice.label}</span><b>→</b></button>)}</div></div>}</div><div className="compact-composer"><Composer draft={draft} setDraft={setDraft} submit={submit} attachments={pendingAttachments} addAttachment={addAttachment} removeAttachment={removeAttachment} addExactError={addExactError}/></div></section>;
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const previousMessageCountRef = useRef(0);
+  const previousFollowUpRef = useRef<string | null>(null);
+  const nearBottomRef = useRef(true);
+
+  useLayoutEffect(() => {
+    const list = messageListRef.current; if (!list) return;
+    const messageAdded = messages.length > previousMessageCountRef.current;
+    const followUpChanged = followUp?.id !== previousFollowUpRef.current;
+    if (messageAdded || (followUpChanged && nearBottomRef.current)) {
+      list.scrollTo({ top: list.scrollHeight, behavior: messageAdded ? 'smooth' : 'auto' });
+      nearBottomRef.current = true;
+    }
+    previousMessageCountRef.current = messages.length;
+    previousFollowUpRef.current = followUp?.id ?? null;
+  }, [followUp?.id, messages.length]);
+
+  return <section className="chat-panel"><div className="panel-heading"><span>CONVERSATION</span><small>{messages.length} messages</small></div><div className="message-list" ref={messageListRef} onScroll={(event)=>{const list=event.currentTarget;nearBottomRef.current=list.scrollHeight-list.scrollTop-list.clientHeight<96;}}>{messages.map((message) => <article className={`message ${message.role}`} key={message.id}><div className="message-role">{message.role === 'user' ? 'YOU' : 'QIS'}</div><p>{message.content}</p>{message.attachmentIds.length > 0 && <div className="message-attachments">{message.attachmentIds.map((id) => { const attachment = attachmentMap.get(id); return attachment ? <figure key={id}><span className="attachment-preview" style={{ position:'relative' }}><Image src={attachment.previewUrl} alt={attachment.name} fill sizes="160px" unoptimized/></span><figcaption>{attachment.name}</figcaption></figure> : null; })}</div>}</article>)}{followUp?.id === 'printer-model' ? <div className="question-card printer-question"><PrinterSelector onSelect={onPrinterSelect}/></div> : followUp && <div className="question-card"><div className="question-kicker"><span/> GUIDED CHECK · {systemLabels[followUp.system].toUpperCase()}</div><h2>{followUp.question}</h2><div className="choice-list">{followUp.choices.map((choice,index)=><button key={choice.value} onClick={()=>onChoice(choice.value,choice.label)}><small>0{index+1}</small><span>{choice.label}</span><b>→</b></button>)}</div></div>}</div><div className="compact-composer"><Composer draft={draft} setDraft={setDraft} submit={submit} attachments={pendingAttachments} addAttachment={addAttachment} removeAttachment={removeAttachment} addExactError={addExactError}/></div></section>;
 }
 function Composer({ draft, setDraft, submit, attachments, addAttachment, removeAttachment, addExactError, large=false }: { draft:string; setDraft:(value:string)=>void; submit:(event:FormEvent<HTMLFormElement>)=>void; attachments:ImageAttachment[]; addAttachment:(file:File)=>void; removeAttachment:(id:string)=>void; addExactError:(raw:string)=>void; large?:boolean }) {
   const fileInput = useRef<HTMLInputElement>(null); const [errorOpen, setErrorOpen] = useState(false); const [errorDraft, setErrorDraft] = useState('');

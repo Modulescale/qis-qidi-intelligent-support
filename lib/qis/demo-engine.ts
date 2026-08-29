@@ -27,7 +27,16 @@ const vfaCandidates: CandidateCause[] = [
     evidenceFor: ['vfa_surface_artifact'], evidenceAgainst: [], status: 'queued', sourceSupport: [] },
 ];
 
-export interface AnalyzeContext { printerId?: string | null; printerModel?: string | null; previousAnswers?: string[]; exactErrorStrings?: ErrorStringEvidence[]; }
+export interface AnalyzeContext {
+  printerId?: string | null;
+  printerModel?: string | null;
+  previousSymptoms?: string[];
+  previousEvidence?: QISResponse['evidence'];
+  previousAnswers?: string[];
+  previousClassification?: DiagnosticClassification | null;
+  previousRetainedUserInput?: string;
+  exactErrorStrings?: ErrorStringEvidence[];
+}
 
 export function extractPrinter(message: string, context: AnalyzeContext = {}): DeviceContext {
   const printer = getPrinterById(context.printerId) ?? resolvePrinter(context.printerModel) ?? extractPrinterFromText(message);
@@ -45,6 +54,7 @@ export function normalizeSymptoms(message: string): string[] {
   if (/y\s*축|y[- ]?axis/.test(normalized)) symptoms.add('y_axis_surface_artifact');
   if (/반복|주기|비슷한 간격|periodic/.test(normalized) && symptoms.has('vfa_surface_artifact')) symptoms.add('periodic_vertical_artifact');
   if (/익스트루더|압출|필라멘트|extrud|filament/.test(normalized)) {
+    if (/필라멘트\s*압출|extrusion/.test(normalized)) symptoms.add('extrusion_issue');
     if (/딱딱|클릭|click/.test(normalized)) symptoms.add('extruder_clicking');
     if (/안 나|나오지|출력.*안|no extrusion/.test(normalized)) symptoms.add('no_extrusion');
   }
@@ -54,7 +64,7 @@ export function normalizeSymptoms(message: string): string[] {
 export function classifySymptoms(symptoms: string[]): DiagnosticClassification {
   const hasVfa = symptoms.some((symptom) => ['vfa_surface_artifact', 'x_axis_surface_artifact', 'y_axis_surface_artifact', 'periodic_vertical_artifact'].includes(symptom));
   if (hasVfa) return { state: 'classified', primarySystem: 'xy_motion', secondaryCategory: 'print_quality', label: 'XY Motion · VFA' };
-  const hasExtrusion = symptoms.some((symptom) => ['extruder_clicking', 'no_extrusion'].includes(symptom));
+  const hasExtrusion = symptoms.some((symptom) => ['extrusion_issue', 'extruder_clicking', 'no_extrusion'].includes(symptom));
   if (hasExtrusion) return { state: 'classified', primarySystem: 'extrusion', secondaryCategory: null, label: 'Extrusion' };
   return { state: 'needs_clarification', primarySystem: null, secondaryCategory: null, label: '분류 확인 필요' };
 }
@@ -134,18 +144,27 @@ function attachOfficialKnowledge(response: QISResponse, includeProcedure = false
 
 export function analyzeDemoMessage(message: string, context: AnalyzeContext = {}): QISResponse {
   const deviceContext = extractPrinter(message, context);
-  const symptoms = normalizeSymptoms(message);
-  const classification = classifySymptoms(symptoms);
+  const symptoms = [...new Set([...(context.previousSymptoms ?? []), ...normalizeSymptoms(message)])];
+  const classified = classifySymptoms(symptoms);
+  const classification = classified.state === 'needs_clarification' && context.previousClassification?.state === 'classified'
+    ? context.previousClassification
+    : classified;
   const candidates = generateCandidates(classification, symptoms);
   const followUp = routeDiagnosticQuestion({ deviceContext, symptoms, classification, candidates, previousAnswers: context.previousAnswers });
+  const currentEvidence = [
+    ...symptoms.map((label) => ({ label, classification: 'QIS_ANALYSIS' as const })),
+    ...(context.exactErrorStrings ?? []).map((item) => ({ label: item.raw, classification: 'USER_EVIDENCE' as const })),
+  ];
+  const evidence = [...(context.previousEvidence ?? []), ...currentEvidence].filter((item, index, all) =>
+    all.findIndex((candidate) => candidate.label === item.label && candidate.classification === item.classification) === index);
+  const retainedUserInput = context.previousRetainedUserInput
+    ? `${context.previousRetainedUserInput}\n${message}`
+    : message;
   const response: QISResponse = {
     mode: deviceContext.resolution === 'pending' ? 'conversation' : 'diagnostic',
-    assistantMessage: assistantCopy(deviceContext, classification), retainedUserInput: message,
+    assistantMessage: assistantCopy(deviceContext, classification), retainedUserInput,
     deviceContext, symptoms, system: classification.primarySystem, classification, candidates, followUp,
-    evidence: [
-      ...symptoms.map((label) => ({ label, classification: 'QIS_ANALYSIS' as const })),
-      ...(context.exactErrorStrings ?? []).map((item) => ({ label: item.raw, classification: 'USER_EVIDENCE' as const })),
-    ],
+    evidence,
     exactErrorStrings: context.exactErrorStrings ?? [],
     officialSources: [], officialProcedure: null,
     uiTransition: deviceContext.resolution === 'pending' ? 'none' : 'activate_diagnosis',
@@ -154,7 +173,11 @@ export function analyzeDemoMessage(message: string, context: AnalyzeContext = {}
 }
 
 export function reevaluateDiagnosis(current: QISResponse): QISResponse {
-  const refreshed = analyzeDemoMessage(current.retainedUserInput, { printerId: current.deviceContext.printerId, exactErrorStrings: current.exactErrorStrings });
+  const refreshed = analyzeDemoMessage(current.retainedUserInput, {
+    printerId: current.deviceContext.printerId, previousSymptoms: current.symptoms,
+    previousEvidence: current.evidence, previousClassification: current.classification,
+    exactErrorStrings: current.exactErrorStrings,
+  });
   return validateOfficialClaims({
     ...refreshed,
     mode: current.mode,
@@ -194,7 +217,11 @@ function nextVfaQuestion(): DiagnosticQuestion {
 export function applyDemoAnswer(current: QISResponse, answer: string): QISResponse {
   if (current.followUp?.system === 'generic' && current.followUp.id === 'generic-problem-area') {
     const signal = answer === 'area_extrusion' ? '필라멘트 압출' : answer === 'area_motion' ? '축 이동 진동' : answer === 'area_surface_pattern' ? 'VFA 표면 반복 패턴' : '';
-    return analyzeDemoMessage(`${current.retainedUserInput} ${signal}`, { printerId: current.deviceContext.printerId });
+    return analyzeDemoMessage(signal, {
+      printerId: current.deviceContext.printerId, previousSymptoms: current.symptoms,
+      previousEvidence: current.evidence, previousClassification: current.classification,
+      previousRetainedUserInput: current.retainedUserInput, exactErrorStrings: current.exactErrorStrings,
+    });
   }
   if (current.followUp?.system === 'xy_motion') {
     const candidates = current.candidates.map((candidate, index) => ({ ...candidate,

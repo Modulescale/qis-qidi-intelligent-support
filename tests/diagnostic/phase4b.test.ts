@@ -103,4 +103,21 @@ describe('QIS Phase 4B real Wiki and interaction regressions', () => {
     expect(result.followUp?.system).toBe('xy_motion');
     expect(result.followUp?.question).not.toMatch(/필라멘트|Load|Extrusion/i);
   });
+
+  test('QIS-CONTEXT-001: resolved X-Max 4 retains context and advances a typed extrusion answer', () => {
+    const resolved = analyzeDemoMessage('출력 상태를 확인하고 싶음', { printerId: 'x-max4' });
+    const followUp = analyzeDemoMessage('필라멘트 압출', {
+      printerId: resolved.deviceContext.printerId,
+      previousSymptoms: resolved.symptoms,
+      previousEvidence: [{ label: '기존 관찰', classification: 'USER_EVIDENCE' }],
+      previousClassification: resolved.classification,
+      previousRetainedUserInput: resolved.retainedUserInput,
+    });
+    expect(followUp.deviceContext.printerId).toBe('x-max4');
+    expect(followUp.deviceContext.resolution).toBe('resolved');
+    expect(followUp.classification.primarySystem).toBe('extrusion');
+    expect(followUp.followUp?.id).toBe('load-test-result');
+    expect(followUp.followUp?.id).not.toBe('printer-model');
+    expect(followUp.evidence).toContainEqual({ label: '기존 관찰', classification: 'USER_EVIDENCE' });
+  });
 });
