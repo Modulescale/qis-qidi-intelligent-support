@@ -9,7 +9,14 @@ type SnapshotPayload = {
 
 export async function GET(_: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const db = getD1();
+  const db = await getD1();
+  if (!db) {
+    return Response.json({
+      session: null,
+      snapshots: [],
+      persistence: 'browser_snapshots',
+    });
+  }
   await ensureHistorySchema(db);
   const session = await db.prepare(
     'SELECT id, active_branch_id AS activeBranchId, current_snapshot_id AS currentSnapshotId, created_at AS createdAt, updated_at AS updatedAt FROM qis_sessions WHERE id = ?',
@@ -17,7 +24,7 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
   const snapshots = await db.prepare(
     'SELECT id, branch_id AS branchId, parent_snapshot_id AS parentSnapshotId, sequence, message_cursor AS messageCursor, snapshot_json AS snapshotJson, created_at AS createdAt FROM qis_diagnostic_snapshots WHERE session_id = ? ORDER BY sequence ASC',
   ).bind(id).all();
-  return Response.json({ session, snapshots: snapshots.results });
+  return Response.json({ session, snapshots: snapshots.results, persistence: 'd1_snapshots' });
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -27,7 +34,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return Response.json({ error: 'snapshot_required' }, { status: 400 });
   }
 
-  const db = getD1();
+  const db = await getD1();
+  if (!db) {
+    return Response.json({
+      id: crypto.randomUUID(),
+      sessionId,
+      branchId: body.branchId || crypto.randomUUID(),
+      parentSnapshotId: body.parentSnapshotId ?? null,
+      persistence: 'browser_snapshots',
+    }, { status: 201 });
+  }
   await ensureHistorySchema(db);
   const now = new Date().toISOString();
   const current = await db.prepare(

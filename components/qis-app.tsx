@@ -10,6 +10,9 @@ import { appendSnapshotToTimeline } from '@/lib/qis/history';
 type Message = { id: string; role: 'user' | 'assistant'; content: string };
 type SnapshotState = { messages: Message[]; response: QISResponse | null; procedureStep: number; attempts: number; answeredQuestions: string[]; kind: string };
 type DiagnosticSnapshot = SnapshotState & { localId: string; persistedId: string | null; branchId: string; parentLocalId: string | null; createdAt: string };
+type BrowserHistoryPayload = { history: DiagnosticSnapshot[]; currentLocalId: string | null };
+
+const BROWSER_HISTORY_PREFIX = 'qis-browser-history:';
 
 const PROCEDURE_STEPS = [
   { kicker: '상태 확인', title: '프린터를 안전한 대기 상태로 둡니다', body: '이 단계는 인터페이스 검증용 데모입니다. 실제 정비 작업을 수행하지 마세요.', tone: 'warning' },
@@ -28,6 +31,23 @@ const symptomLabels: Record<string, string> = {
 const systemLabels: Record<string, string> = { extrusion: 'Extrusion', xy_motion: 'XY Motion', print_quality: 'Print Quality', generic: 'Clarification' };
 function makeId() { return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
 
+function readBrowserHistory(sessionId: string): BrowserHistoryPayload | null {
+  try {
+    const value = localStorage.getItem(`${BROWSER_HISTORY_PREFIX}${sessionId}`);
+    return value ? JSON.parse(value) as BrowserHistoryPayload : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeBrowserHistory(sessionId: string, history: DiagnosticSnapshot[], currentLocalId: string | null) {
+  try {
+    localStorage.setItem(`${BROWSER_HISTORY_PREFIX}${sessionId}`, JSON.stringify({ history, currentLocalId } satisfies BrowserHistoryPayload));
+  } catch {
+    // Storage can be disabled by the browser. The active in-memory session still works.
+  }
+}
+
 export function QISApp() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [response, setResponse] = useState<QISResponse | null>(null);
@@ -44,6 +64,7 @@ export function QISApp() {
   const persistedIdsRef = useRef(new Map<string, string>());
   const branchIdsRef = useRef(new Map<string, string>());
   const persistenceQueueRef = useRef(Promise.resolve());
+  const persistenceModeRef = useRef<'pending' | 'd1_snapshots' | 'browser_snapshots'>('pending');
   const mode: QISMode = response?.mode ?? 'idle';
 
   const restoreSnapshot = useCallback((snapshot: DiagnosticSnapshot) => {
@@ -61,7 +82,16 @@ export function QISApp() {
       const payload = await result.json() as {
         session?: { currentSnapshotId?: string | null } | null;
         snapshots?: Array<{ id: string; branchId: string; parentSnapshotId: string | null; snapshotJson: string; createdAt: string }>;
+        persistence?: 'd1_snapshots' | 'browser_snapshots';
       };
+      persistenceModeRef.current = payload.persistence ?? 'd1_snapshots';
+      if (persistenceModeRef.current === 'browser_snapshots') {
+        const saved = readBrowserHistory(sessionId);
+        if (!saved?.history.length) return;
+        const currentIndex = Math.max(0, saved.history.findIndex((item) => item.localId === saved.currentLocalId));
+        setHistory(saved.history); setHistoryIndex(currentIndex); restoreSnapshot(saved.history[currentIndex]);
+        return;
+      }
       if (!payload.session?.currentSnapshotId || !payload.snapshots?.length) return;
       const rows = new Map(payload.snapshots.map((row) => [row.id, row]));
       const chain: DiagnosticSnapshot[] = [];
@@ -75,12 +105,19 @@ export function QISApp() {
       }
       chain.reverse();
       if (chain.length) { setHistory(chain); setHistoryIndex(chain.length - 1); restoreSnapshot(chain.at(-1)!); }
-    }).catch(() => undefined);
+    }).catch(() => {
+      persistenceModeRef.current = 'browser_snapshots';
+      const saved = readBrowserHistory(sessionId);
+      if (!saved?.history.length) return;
+      const currentIndex = Math.max(0, saved.history.findIndex((item) => item.localId === saved.currentLocalId));
+      setHistory(saved.history); setHistoryIndex(currentIndex); restoreSnapshot(saved.history[currentIndex]);
+    });
   }, [restoreSnapshot]);
 
   const persistSnapshot = useCallback((snapshot: DiagnosticSnapshot) => {
     persistenceQueueRef.current = persistenceQueueRef.current.then(async () => {
       const sessionId = sessionIdRef.current; if (!sessionId) return;
+      if (persistenceModeRef.current === 'browser_snapshots') return;
       const parentSnapshotId = snapshot.parentLocalId ? persistedIdsRef.current.get(snapshot.parentLocalId) ?? null : null;
       const branchId = branchIdsRef.current.get(snapshot.branchId) ?? snapshot.branchId;
       const result = await fetch(`/api/sessions/${sessionId}/snapshots`, {
@@ -91,7 +128,11 @@ export function QISApp() {
         } }),
       });
       if (!result.ok) throw new Error('snapshot_persistence_failed');
-      const saved = await result.json() as { id: string; branchId: string };
+      const saved = await result.json() as { id: string; branchId: string; persistence?: 'd1_snapshots' | 'browser_snapshots' };
+      if (saved.persistence === 'browser_snapshots') {
+        persistenceModeRef.current = 'browser_snapshots';
+        return;
+      }
       persistedIdsRef.current.set(snapshot.localId, saved.id); branchIdsRef.current.set(snapshot.branchId, saved.branchId);
       setHistory((current) => current.map((item) => item.localId === snapshot.localId ? { ...item, persistedId: saved.id, branchId: saved.branchId } : item));
     }).catch(() => setHistoryNotice('Session history is available locally; sync will retry on the next step.'));
@@ -107,6 +148,7 @@ export function QISApp() {
     };
     const nextTimeline = appendSnapshotToTimeline(history, historyIndex, snapshot);
     setHistory(nextTimeline.active); setHistoryIndex(nextTimeline.active.length - 1);
+    if (persistenceModeRef.current === 'browser_snapshots') writeBrowserHistory(sessionIdRef.current, nextTimeline.active, snapshot.localId);
     setMessages(snapshot.messages); setResponse(snapshot.response); setProcedureStep(snapshot.procedureStep); setAttempts(snapshot.attempts);
     if (nextTimeline.branched) setHistoryNotice('새 진단 분기가 생성되었습니다.');
     persistSnapshot(snapshot);
@@ -115,10 +157,12 @@ export function QISApp() {
   const goBack = useCallback(() => {
     if (historyIndex <= 0) return;
     const nextIndex = historyIndex - 1; setHistoryIndex(nextIndex); restoreSnapshot(history[nextIndex]); setHistoryNotice(`진단 단계 ${nextIndex + 1}/${history.length}`);
+    if (persistenceModeRef.current === 'browser_snapshots') writeBrowserHistory(sessionIdRef.current, history, history[nextIndex].localId);
   }, [history, historyIndex, restoreSnapshot]);
   const goForward = useCallback(() => {
     if (historyIndex < 0 || historyIndex >= history.length - 1) return;
     const nextIndex = historyIndex + 1; setHistoryIndex(nextIndex); restoreSnapshot(history[nextIndex]); setHistoryNotice(`진단 단계 ${nextIndex + 1}/${history.length}`);
+    if (persistenceModeRef.current === 'browser_snapshots') writeBrowserHistory(sessionIdRef.current, history, history[nextIndex].localId);
   }, [history, historyIndex, restoreSnapshot]);
 
   useEffect(() => {
@@ -184,6 +228,7 @@ export function QISApp() {
 
   function resetSession() {
     const sessionId = makeId(); sessionIdRef.current = sessionId; localStorage.setItem('qis-session-id', sessionId);
+    persistenceModeRef.current = process.env.NEXT_PUBLIC_VERCEL_ENV ? 'browser_snapshots' : 'pending';
     persistedIdsRef.current.clear(); branchIdsRef.current.clear(); setHistory([]); setHistoryIndex(-1); setHistoryNotice('');
     setMessages([]); setResponse(null); setDraft(''); setProcedureStep(0); setAttempts(0); setDiagnosisOpen(false);
   }

@@ -49,7 +49,13 @@ Registry alias, exact-model retrieval, VFA, re-evaluation, and branch behavior a
 
 ## Deployment
 
-The hosted app uses Sites D1 for diagnostic snapshots. The checked-in Wiki index is source-verifiable and read-only at runtime; a future sync service can replace it without changing the retrieval contract. The PostgreSQL/pgvector schema remains the scale-out architecture for a dedicated API deployment.
+The private `chatgpt.site` deployment uses Sites D1 for diagnostic snapshots. The public Vercel deployment uses the standard Next.js build (`pnpm build:vercel`) and browser-scoped history persistence so external QA can refresh and navigate a session without a Cloudflare binding.
+
+`vercel.json` keeps the public target on the Next.js runtime and exposes `robots.txt` with `Allow: /`. No application secret is included in the browser bundle. If an LLM, embedding, or administrative sync provider is enabled later, configure its key only as a Vercel server-side environment variable.
+
+The project is ready for `qis.modulescale.com`: add the hostname to the Vercel project, then publish the exact CNAME record Vercel reports through the authoritative DNS provider. No code change is required.
+
+The checked-in Wiki index is source-verifiable and read-only at runtime; a future sync service can replace it without changing the retrieval contract. The PostgreSQL/pgvector schema remains the scale-out architecture for a dedicated API deployment.
 
 ## Brand hierarchy
 

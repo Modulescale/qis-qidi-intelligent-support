@@ -1,9 +1,21 @@
-import { env } from 'cloudflare:workers';
 import { historySchemaStatements } from './schema';
 
-export function getD1() {
-  if (!env.DB) throw new Error('Cloudflare D1 binding `DB` is unavailable.');
-  return env.DB;
+type CloudflareWorkersModule = {
+  env?: { DB?: D1Database };
+};
+
+export async function getD1() {
+  if (process.env.VERCEL) return null;
+
+  try {
+    // Keep the Cloudflare binding available to the existing Sites deployment
+    // without making the module a hard dependency of the Vercel build.
+    const moduleName = 'cloudflare:workers';
+    const workers = await import(/* @vite-ignore */ moduleName) as CloudflareWorkersModule;
+    return workers.env?.DB ?? null;
+  } catch {
+    return null;
+  }
 }
 
 let schemaReady = false;

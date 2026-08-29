@@ -39,3 +39,5 @@ next-env.d.ts
 *.tsbuildinfo
 __pycache__/
 *.pyc
+
+.vercel
