@@ -1,19 +1,19 @@
 {
   "version": "1.0.0",
   "sourceOrigin": "https://wiki.qidi3d.com",
-  "generatedAt": "2026-08-29T11:39:10Z",
+  "generatedAt": "2026-08-29T16:56:45Z",
   "stats": {
-    "documents": 22,
-    "chunks": 302,
+    "documents": 23,
+    "chunks": 317,
     "procedures": 13,
-    "images": 161,
+    "images": 165,
     "videos": 3,
     "failed": 0
   },
   "byPrinter": {
     "q2": {
-      "documents": 3,
-      "chunks": 25
+      "documents": 4,
+      "chunks": 40
     },
     "x-plus4": {
       "documents": 3,
@@ -57,7 +57,7 @@
       "title": "Q2 Belt Adjust",
       "url": "https://wiki.qidi3d.com/en/Q2/Adjustment-belt",
       "contentHash": "3bce7e9c6fd2788b0efd1552acc7ab31dd245d52d558df119d8a40e8a6779ee8",
-      "lastSynced": "2026-08-29T11:38:56Z",
+      "lastSynced": "2026-08-29T16:56:30Z",
       "blocks": [
         {
           "kind": "heading",
@@ -215,7 +215,7 @@
       "title": "Q2 Filament Clogging",
       "url": "https://wiki.qidi3d.com/en/Q2/clog",
       "contentHash": "ff0abee1e6b5ee931ada7e5d678c2606a22c4bfc294ab7326cc6f432fb2f0a0f",
-      "lastSynced": "2026-08-29T11:38:57Z",
+      "lastSynced": "2026-08-29T16:56:31Z",
       "blocks": [
         {
           "kind": "heading",
@@ -766,7 +766,7 @@
       "title": "Loading filament",
       "url": "https://wiki.qidi3d.com/en/Q2/Load-filament",
       "contentHash": "4b064087d955950087f895d6117e31c84639c0b36bb9cdd24b3dd10229a199fc",
-      "lastSynced": "2026-08-29T11:38:57Z",
+      "lastSynced": "2026-08-29T16:56:31Z",
       "blocks": [
         {
           "kind": "paragraph",
@@ -1217,6 +1217,479 @@
       ]
     },
     {
+      "id": "64d1b73ef5c031931ce6",
+      "printerId": "q2",
+      "printerModel": "Q2",
+      "knowledgeScope": "printer_specific",
+      "title": "Q2 Introduction",
+      "url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+      "contentHash": "974e8b269d740efc19043ab7f2aae33f9443acf19214485df778d07bb06e4332",
+      "lastSynced": "2026-08-29T16:56:32Z",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "This page introduces the main components of the Q2 3D printer and provides a general overview to help you understand how the printer works.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 0
+        },
+        {
+          "kind": "heading",
+          "text": "¶ How Does Q2 Work?",
+          "level": 2,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 1
+        },
+        {
+          "kind": "paragraph",
+          "text": "The Q2 3D printer uses plastic filament to create three-dimensional objects.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 2
+        },
+        {
+          "kind": "paragraph",
+          "text": "In most cases, the Q2 prints 3D models in STL format . Before printing, slicing software is required to process the model file.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "Using QIDI Studio as an example, the slicing software divides the STL file into multiple layers. The data for each layer is then automatically converted into instructions the printer can understand. These instructions define the movement paths and speeds of each axis during the printing process.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 4
+        },
+        {
+          "kind": "paragraph",
+          "text": "In addition, the slicing software embeds various printing parameters into the generated code, such as filament temperature and extrusion speed, and can automatically generate supports for specific parts of the model when needed.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 5
+        },
+        {
+          "kind": "heading",
+          "text": "¶ Z-Axis",
+          "level": 2,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 6
+        },
+        {
+          "kind": "paragraph",
+          "text": "The Z-axis consists of four lead screws connected to a single stepper motor via a belt. This design ensures stable and synchronized vertical movement during printing.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 7
+        },
+        {
+          "kind": "heading",
+          "text": "¶ Extruder",
+          "level": 2,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 8
+        },
+        {
+          "kind": "image",
+          "text": "",
+          "level": null,
+          "url": "https://wiki.qidi3d.com/q22/img_3305.jpg",
+          "caption": "img_3305.jpg",
+          "ordered": null,
+          "position": 9
+        },
+        {
+          "kind": "paragraph",
+          "text": "The extruder is responsible for pulling filament from the spool and feeding it into the hot end. After the filament is heated and melted, it is extruded through the nozzle to form the printed model.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 10
+        },
+        {
+          "kind": "paragraph",
+          "text": "Precise control of the filament feed length is essential for print quality, making the extruder one of the core components of the 3D printer.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 11
+        },
+        {
+          "kind": "heading",
+          "text": "¶ Hot End",
+          "level": 2,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 12
+        },
+        {
+          "kind": "image",
+          "text": "",
+          "level": null,
+          "url": "https://wiki.qidi3d.com/q22/%E5%96%B7%E5%A4%B4%E5%86%85%E9%83%A8.jpg",
+          "caption": "喷头内部1.jpg",
+          "ordered": null,
+          "position": 13
+        },
+        {
+          "kind": "paragraph",
+          "text": "The hot end is responsible for heating the filament to a specified temperature, melting it, and depositing it in thin layers to form the printed model. Different materials require different printing temperatures.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 14
+        },
+        {
+          "kind": "paragraph",
+          "text": "For example, PLA filament is typically printed at lower temperatures of approximately 210–220 °C , while materials such as PETG and ABS require higher temperatures, usually around 250–260 °C .",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 15
+        },
+        {
+          "kind": "heading",
+          "text": "¶ Hot Bed",
+          "level": 2,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 16
+        },
+        {
+          "kind": "image",
+          "text": "",
+          "level": null,
+          "url": "https://wiki.qidi3d.com/q22/img_3302.jpg",
+          "caption": "img_3302.jpg",
+          "ordered": null,
+          "position": 17
+        },
+        {
+          "kind": "paragraph",
+          "text": "The hot bed heats the printing surface to improve adhesion between the first layer and the build plate.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 18
+        },
+        {
+          "kind": "paragraph",
+          "text": "When using the Q2 3D printer, the hot bed temperature is adjusted based on the filament type, with a maximum temperature of 110 °C . For example, PLA can be printed on a low-temperature build surface at 35–45 °C without warping. To prevent warping, materials such as ABS and PC typically require a hot bed temperature of 100–110 °C .",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 19
+        },
+        {
+          "kind": "paragraph",
+          "text": "If the printing surface is not heated, the deposited filament will cool too quickly, and internal stress between layers may cause the print to warp.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 20
+        },
+        {
+          "kind": "heading",
+          "text": "¶ Cooling System",
+          "level": 2,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 21
+        },
+        {
+          "kind": "paragraph",
+          "text": "Fast printing requires effective cooling of printed parts. The Q2 is equipped with a 5015 radial fan and dual air ducts to control airflow beneath the nozzle.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 22
+        },
+        {
+          "kind": "image",
+          "text": "",
+          "level": null,
+          "url": "https://wiki.qidi3d.com/q22/%E9%A3%8E%E6%89%87.jpg",
+          "caption": "风扇1.jpg",
+          "ordered": null,
+          "position": 23
+        },
+        {
+          "kind": "paragraph",
+          "text": "In addition, the Q2 features an auxiliary cooling fan on the right side of the printer. For certain filaments, such as PLA , enhanced cooling helps improve print quality. When enabled, the fan creates a controlled airflow around the printed part, allowing each layer to solidify more quickly.",
+          "level": null,
+          "url": null,
+          "caption": null,
+          "ordered": null,
+          "position": 24
+        }
+      ],
+      "chunks": [
+        {
+          "section_path": [],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki\nThis page introduces the main components of the Q2 3D printer and provides a general overview to help you understand how the printer works.",
+          "content_hash": "f2a35747ea69ffbdea68798d50d77cc0d819179bc7288743f75c383d5c0a740b",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "64da931fb7f6b6e946c7",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work?\nThe Q2 3D printer uses plastic filament to create three-dimensional objects.",
+          "content_hash": "65d7fe6662f5def19e655ef08d81dcd8acbac1b3f72a34e1e2468e128434248c",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "e4879ac37c776ee45093",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work?\nIn most cases, the Q2 prints 3D models in STL format . Before printing, slicing software is required to process the model file.",
+          "content_hash": "054d4e06e8fe86b54d0c93327b89c2a6d3b708d3fa4e2a3d707704dcaff95f82",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "d75c220afe6cd221a248",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work?\nUsing QIDI Studio as an example, the slicing software divides the STL file into multiple layers. The data for each layer is then automatically converted into instructions the printer can understand. These instructions define the movement paths and speeds of each axis during the printing process.",
+          "content_hash": "8f95cc6b4286ea535788207412fa3db2d4b1e711e977e0d128904b7f7de7b7d9",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "24e1d1884e70185fe3fe",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work?\nIn addition, the slicing software embeds various printing parameters into the generated code, such as filament temperature and extrusion speed, and can automatically generate supports for specific parts of the model when needed.",
+          "content_hash": "0ee62ff8f05ae55bf52001f8ca4412a40857c2e6349f20959e8be4518e29980b",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "30702faa4d4b77fdbc5a",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Z-Axis"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Z-Axis\nThe Z-axis consists of four lead screws connected to a single stepper motor via a belt. This design ensures stable and synchronized vertical movement during printing.",
+          "content_hash": "9893597c252c213e2e6c100d5d8049b7419700840f14bcad8d6a97a17ae47d7f",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "2d5a15f3b7749765e7f1",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Extruder"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Extruder\nThe extruder is responsible for pulling filament from the spool and feeding it into the hot end. After the filament is heated and melted, it is extruded through the nozzle to form the printed model.",
+          "content_hash": "cb7fc51c8724fe04b95ac0fa9eece617499f02398a91f6213a89f49642f986f7",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "728217997ac8e47ce672",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Extruder"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Extruder\nPrecise control of the filament feed length is essential for print quality, making the extruder one of the core components of the 3D printer.",
+          "content_hash": "18c720a3088f447fa920a778e8ba2555ec457a2430b82dfe30cdd466f6a3a5f3",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "e795938b83a5fa5768dc",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Hot End"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Hot End\nThe hot end is responsible for heating the filament to a specified temperature, melting it, and depositing it in thin layers to form the printed model. Different materials require different printing temperatures.",
+          "content_hash": "2107a0772a1d1f8ad00c46a3f81b700ad9db1c5600a37b2f723e5bfc1ed98426",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "4c456fe31326fa7378ea",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Hot End"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Hot End\nFor example, PLA filament is typically printed at lower temperatures of approximately 210–220 °C , while materials such as PETG and ABS require higher temperatures, usually around 250–260 °C .",
+          "content_hash": "16e2dacafe6683b7ee064846966825c5504222c5cb8b25e35e19f93617dd57d3",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "de3a28dcfa447dc9dfc1",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Hot Bed"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Hot Bed\nThe hot bed heats the printing surface to improve adhesion between the first layer and the build plate.",
+          "content_hash": "2bb0d9e2962598392c5c8b09b01f53217bc3d497c5616cce53b6c72df0ec93d4",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "c58545772d2a4f50f74a",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Hot Bed"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Hot Bed\nWhen using the Q2 3D printer, the hot bed temperature is adjusted based on the filament type, with a maximum temperature of 110 °C . For example, PLA can be printed on a low-temperature build surface at 35–45 °C without warping. To prevent warping, materials such as ABS and PC typically require a hot bed temperature of 100–110 °C .",
+          "content_hash": "4de839e528ec657d2982982d47690bcd777801d423a6df690597b6e75478e99c",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "45e447a10d8aac28a395",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Hot Bed"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Hot Bed\nIf the printing surface is not heated, the deposited filament will cool too quickly, and internal stress between layers may cause the print to warp.",
+          "content_hash": "1e3e53f16519678745b4d81a76e924192bc517d6171cfefa94438ddc4951c0d4",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "640337402e3c40cb983a",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Cooling System"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Cooling System\nFast printing requires effective cooling of printed parts. The Q2 is equipped with a 5015 radial fan and dual air ducts to control airflow beneath the nozzle.",
+          "content_hash": "13a67f6e52f0ceceb8c06e9b538e844be7c7db794ba046ddf903f64c87419ee5",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "61b347278bde7f8b41de",
+          "knowledgeScope": "printer_specific"
+        },
+        {
+          "section_path": [
+            "¶ How Does Q2 Work?",
+            "¶ Cooling System"
+          ],
+          "kind": "paragraph",
+          "content": "Q2 Introduction | QIDI Wiki > ¶ How Does Q2 Work? > ¶ Cooling System\nIn addition, the Q2 features an auxiliary cooling fan on the right side of the printer. For certain filaments, such as PLA , enhanced cooling helps improve print quality. When enabled, the fan creates a controlled airflow around the printed part, allowing each layer to solidify more quickly.",
+          "content_hash": "2250b4b3d51ca483cc715533b7f3ab524869a3f8a828ff37495db1a4edb792f1",
+          "metadata": {
+            "printer_model": "q2",
+            "source_url": "https://wiki.qidi3d.com/en/Q2/intro-Q2",
+            "document_title": "Q2 Introduction | QIDI Wiki"
+          },
+          "id": "45c55050ac3ad843d366",
+          "knowledgeScope": "printer_specific"
+        }
+      ],
+      "procedures": []
+    },
+    {
       "id": "4013d9faa6b2c579d5d4",
       "printerId": "x-plus4",
       "printerModel": "X-Plus 4",
@@ -1224,7 +1697,7 @@
       "title": "X-Plus4 Belt Adjust",
       "url": "https://wiki.qidi3d.com/en/X-Plus4/Manual/Adjustment-belt",
       "contentHash": "2b88f02cacd546914739c4f9e662caf8f904d03e46a04ea5d88c40753e26f9bc",
-      "lastSynced": "2026-08-29T11:38:58Z",
+      "lastSynced": "2026-08-29T16:56:33Z",
       "blocks": [
         {
           "kind": "heading",
@@ -1554,7 +2027,7 @@
       "title": "X-Plus4 Filament Clogging",
       "url": "https://wiki.qidi3d.com/en/X-Plus4/Manual/clog",
       "contentHash": "f684e5bd25f85fd21b621097a71552fd7e26b50eba31870b814b61526cd71af7",
-      "lastSynced": "2026-08-29T11:38:59Z",
+      "lastSynced": "2026-08-29T16:56:34Z",
       "blocks": [
         {
           "kind": "heading",
@@ -2463,7 +2936,7 @@
       "title": "Loading filament",
       "url": "https://wiki.qidi3d.com/en/X-Plus4/Manual/Load-filament",
       "contentHash": "80e11c66fff3a07c184d852b5f4eb5f8d5f289a1b177d3e9c1e548ea87835118",
-      "lastSynced": "2026-08-29T11:39:00Z",
+      "lastSynced": "2026-08-29T16:56:34Z",
       "blocks": [
         {
           "kind": "heading",
@@ -3031,7 +3504,7 @@
       "title": "PLUS4 Filament Clogging",
       "url": "https://wiki.qidi3d.com/en/PLUS4/Troubleshooting/clog",
       "contentHash": "7f76717875dfe8412a47732d3e676b78439f0195f6882e98c3b250b82e3e4b07",
-      "lastSynced": "2026-08-29T11:39:00Z",
+      "lastSynced": "2026-08-29T16:56:35Z",
       "blocks": [
         {
           "kind": "heading",
@@ -3285,7 +3758,7 @@
       "title": "Loading filament",
       "url": "https://wiki.qidi3d.com/en/PLUS4/Load-filament",
       "contentHash": "f46ae57417240c8270c43c7a677f933102f906b1ddad0ad24c541673657e1f1f",
-      "lastSynced": "2026-08-29T11:39:01Z",
+      "lastSynced": "2026-08-29T16:56:35Z",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3469,7 +3942,7 @@
       "title": "X-Max 4 Belt Adjustment",
       "url": "https://wiki.qidi3d.com/en/Max4/Adjustment-belt",
       "contentHash": "316b65437b5ee56e83d92a0a2d7c72934eeae3c62367f00a883935ccd8801631",
-      "lastSynced": "2026-08-29T11:39:01Z",
+      "lastSynced": "2026-08-29T16:56:36Z",
       "blocks": [
         {
           "kind": "heading",
@@ -3607,7 +4080,7 @@
       "title": "Loading filament",
       "url": "https://wiki.qidi3d.com/en/Max4/Load-filament",
       "contentHash": "abb1f176e620f554dcb358810ed9ebe3bcf85b88d9e93689357943cb3b03cc4b",
-      "lastSynced": "2026-08-29T11:39:02Z",
+      "lastSynced": "2026-08-29T16:56:37Z",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3791,7 +4264,7 @@
       "title": "Load Filament",
       "url": "https://wiki.qidi3d.com/en/Plus5/Load-filament",
       "contentHash": "2ea3a1abac1f713f0c377880cc311982c32ddfd8ba2b2477f6d30748b068030f",
-      "lastSynced": "2026-08-29T11:39:03Z",
+      "lastSynced": "2026-08-29T16:56:37Z",
       "blocks": [
         {
           "kind": "paragraph",
@@ -4184,7 +4657,7 @@
       "title": "Filaments do not stick to the bed",
       "url": "https://wiki.qidi3d.com/en/Plus5/Not-Sticking-to-the-bed",
       "contentHash": "a3ef68a010126769e11f06725ce43f83fd82c3189dc2ee348f330b118dcf8e19",
-      "lastSynced": "2026-08-29T11:39:03Z",
+      "lastSynced": "2026-08-29T16:56:38Z",
       "blocks": [
         {
           "kind": "heading",
@@ -4579,7 +5052,7 @@
       "title": "Q1 Pro Adjustment belt",
       "url": "https://wiki.qidi3d.com/en/Q1-Pro/Maintenance/Adjustment-belt",
       "contentHash": "cb410c383ccdc5498172550fd22dda3fefdce4275acd462c177beb58bf0375d1",
-      "lastSynced": "2026-08-29T11:39:04Z",
+      "lastSynced": "2026-08-29T16:56:39Z",
       "blocks": [
         {
           "kind": "heading",
@@ -4769,7 +5242,7 @@
       "title": "How to solve the clog issue",
       "url": "https://wiki.qidi3d.com/en/Q1-Pro/Troubleshooting/clog",
       "contentHash": "e07bb44df672d84e1e572781ee1e1470179c83dbab2514cbc886eba7f12999cb",
-      "lastSynced": "2026-08-29T11:39:05Z",
+      "lastSynced": "2026-08-29T16:56:39Z",
       "blocks": [
         {
           "kind": "heading",
@@ -5026,7 +5499,7 @@
       "title": "Belt tensioning procedure",
       "url": "https://wiki.qidi3d.com/en/X-Max3/Troubleshooting/belt-adjust",
       "contentHash": "85cca03b5bba4da2e4605ccc41f1ab01f10f761ca2ddb951ca1f65ac3883b1bb",
-      "lastSynced": "2026-08-29T11:39:05Z",
+      "lastSynced": "2026-08-29T16:56:40Z",
       "blocks": [
         {
           "kind": "heading",
@@ -5256,7 +5729,7 @@
       "title": "Hot End Clogging",
       "url": "https://wiki.qidi3d.com/en/X-Max3/Troubleshooting/HotEnd-Clog",
       "contentHash": "4285a9b6df5aa418d8334bf8b7b933cd9f888ba660a4e71e702a5feca7385581",
-      "lastSynced": "2026-08-29T11:39:06Z",
+      "lastSynced": "2026-08-29T16:56:41Z",
       "blocks": [
         {
           "kind": "heading",
@@ -5545,7 +6018,7 @@
       "title": "Filament Not Sticking to the Bed",
       "url": "https://wiki.qidi3d.com/en/X-Plus3/Troubleshooting/Not-Sticking-to-the-bed",
       "contentHash": "ddbbed686f5314ade86c6d2bb0252019856956ba5a22ec4114cbdb7820a68fac",
-      "lastSynced": "2026-08-29T11:39:07Z",
+      "lastSynced": "2026-08-29T16:56:41Z",
       "blocks": [
         {
           "kind": "paragraph",
@@ -5772,7 +6245,7 @@
       "title": "Plus3/Max3 Camera Install",
       "url": "https://wiki.qidi3d.com/en/X-Plus3/manual/camera-install",
       "contentHash": "ec103ea3d117e061d9bc8f8a82ab2f5c58eae53482f11c0444cfa975b38f28f3",
-      "lastSynced": "2026-08-29T11:39:07Z",
+      "lastSynced": "2026-08-29T16:56:42Z",
       "blocks": [
         {
           "kind": "heading",
@@ -6345,7 +6818,7 @@
       "title": "Tensioningbelt",
       "url": "https://wiki.qidi3d.com/en/X-Smart3/Maintenance/Tensioningbelt",
       "contentHash": "e12891456e5e898b78c076380f83fc09743c7eba8f75e8abf5abbbad95033178",
-      "lastSynced": "2026-08-29T11:39:08Z",
+      "lastSynced": "2026-08-29T16:56:43Z",
       "blocks": [
         {
           "kind": "paragraph",
@@ -6801,7 +7274,7 @@
       "title": "bed-height",
       "url": "https://wiki.qidi3d.com/en/X-Smart3/Troubleshooting/bed-height",
       "contentHash": "e64eb094b8b46d842105c89cfb29571d1e1940cabd3ea454521ec055f42b2d79",
-      "lastSynced": "2026-08-29T11:39:09Z",
+      "lastSynced": "2026-08-29T16:56:43Z",
       "blocks": [
         {
           "kind": "paragraph",
@@ -7191,7 +7664,7 @@
       "title": "Printing Tips for Engineering materials like ABS, ABS-GF, ASA, PC, PAHT-CF, PET-CF, PPS-CF, etc.",
       "url": "https://wiki.qidi3d.com/en/filament/Engineering-materials",
       "contentHash": "22dc2c795c4005e9a6390cf1107e5f89057091a32cb93200fe2889b64f57af7c",
-      "lastSynced": "2026-08-29T11:39:09Z",
+      "lastSynced": "2026-08-29T16:56:44Z",
       "blocks": [
         {
           "kind": "heading",
@@ -9277,7 +9750,7 @@
       "title": "QIDI Studio Quick Start Guide",
       "url": "https://wiki.qidi3d.com/en/software/qidi-studio/quick-guide",
       "contentHash": "2fd9eefc5efd3a2caf196cc9460bb2d58e6510f21d7653ea825cad7c4a1d0436",
-      "lastSynced": "2026-08-29T11:39:10Z",
+      "lastSynced": "2026-08-29T16:56:45Z",
       "blocks": [
         {
           "kind": "heading",

@@ -2,18 +2,19 @@
 
 import Image from 'next/image';
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { analyzeDemoMessage, applyDemoAnswer, applyExactErrorEvidence, DEMO_QUERY } from '@/lib/qis/demo-engine';
-import type { ErrorStringEvidence, OfficialProcedure, QISMode, QISResponse } from '@/lib/qis/contracts';
+import { isQISResponse, type ErrorStringEvidence, type OfficialProcedure, type QISMode, type QISResponse, type StructuredAnswer } from '@/lib/qis/contracts';
+import { applyExactErrorEvidence } from '@/lib/qis/evidence';
 import { knowledgeStatusLabel, searchPrinters } from '@/lib/printers/registry';
 import { appendSnapshotToTimeline } from '@/lib/qis/history';
 import {
-  createEmptySessionState, restoreSnapshotState,
+  createEmptySessionState, resolveHistoryIndex, restoreSnapshotState,
   type DiagnosticSnapshot, type ImageAttachment, type QISMessage, type SnapshotState,
 } from '@/lib/qis/session-state';
 
 type BrowserHistoryPayload = { history: DiagnosticSnapshot[]; currentLocalId: string | null; archivedBranches: DiagnosticSnapshot[][] };
 
 const BROWSER_HISTORY_PREFIX = 'qis-browser-history:';
+const DEMO_QUERY = 'Q2에서 익스트루더가 딱딱거리면서 필라멘트가 나오지 않아.';
 
 const symptomLabels: Record<string, string> = {
   extrusion_issue: '필라멘트 압출', extruder_clicking: '딱딱거리는 소리', no_extrusion: '필라멘트 미출력', clicking_confirmed: '클릭음 재현', unclassified: '분류 대기',
@@ -23,7 +24,11 @@ const symptomLabels: Record<string, string> = {
   vfa_y_dominant: 'Y축 우세', vfa_axis_unknown: '축 방향 미확인', vfa_reduces_with_speed: '저속에서 감소',
   vfa_same_at_low_speed: '저속에서도 동일', vfa_speed_untested: '속도 비교 전',
 };
-const systemLabels: Record<string, string> = { extrusion: 'Extrusion', xy_motion: 'XY Motion', print_quality: 'Print Quality', generic: 'Clarification' };
+const systemLabels: Record<string, string> = {
+  extrusion: 'Extrusion', hotend: 'Hot End', first_layer: 'First Layer', bed_z: 'Bed / Z', xy_motion: 'XY Motion',
+  print_quality: 'Print Quality', cooling: 'Cooling', electronics: 'Electronics', firmware: 'Firmware', network: 'Network',
+  camera: 'Camera', slicer: 'Slicer', qidi_box: 'QIDI Box', accessory: 'Accessory', mechanical: 'Mechanical', other: 'Other', generic: 'Clarification',
+};
 function makeId() { return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
 function makeMessage(role: QISMessage['role'], content: string, attachmentIds: string[] = []): QISMessage { return { id: makeId(), role, content, attachmentIds }; }
 
@@ -67,6 +72,8 @@ export function QISApp() {
   const branchIdsRef = useRef(new Map<string, string>());
   const persistenceQueueRef = useRef(Promise.resolve());
   const persistenceModeRef = useRef<'pending' | 'd1_snapshots' | 'browser_snapshots'>('pending');
+  const interactionStartedRef = useRef(false);
+  const analyzingRef = useRef(false);
   const mode: QISMode = response?.mode ?? 'idle';
 
   const restoreSnapshot = useCallback((snapshot: DiagnosticSnapshot) => {
@@ -92,7 +99,8 @@ export function QISApp() {
       if (persistenceModeRef.current === 'browser_snapshots') {
         const saved = readBrowserHistory(sessionId);
         if (!saved?.history.length) return;
-        const currentIndex = Math.max(0, saved.history.findIndex((item) => item.localId === saved.currentLocalId));
+        if (interactionStartedRef.current) return;
+        const currentIndex = resolveHistoryIndex(saved.history, saved.currentLocalId);
         setHistory(saved.history); setArchivedBranches(saved.archivedBranches ?? []); setHistoryIndex(currentIndex); restoreSnapshot(saved.history[currentIndex]);
         return;
       }
@@ -108,12 +116,13 @@ export function QISApp() {
         cursor = row.parentSnapshotId;
       }
       chain.reverse();
-      if (chain.length) { setHistory(chain); setHistoryIndex(chain.length - 1); restoreSnapshot(chain.at(-1)!); }
+      if (chain.length && !interactionStartedRef.current) { setHistory(chain); setHistoryIndex(chain.length - 1); restoreSnapshot(chain.at(-1)!); }
     }).catch(() => {
       persistenceModeRef.current = 'browser_snapshots';
       const saved = readBrowserHistory(sessionId);
       if (!saved?.history.length) return;
-      const currentIndex = Math.max(0, saved.history.findIndex((item) => item.localId === saved.currentLocalId));
+      if (interactionStartedRef.current) return;
+      const currentIndex = resolveHistoryIndex(saved.history, saved.currentLocalId);
       setHistory(saved.history); setArchivedBranches(saved.archivedBranches ?? []); setHistoryIndex(currentIndex); restoreSnapshot(saved.history[currentIndex]);
     });
   }, [restoreSnapshot]);
@@ -184,28 +193,31 @@ export function QISApp() {
     window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown);
   }, [goBack, goForward]);
 
-  function submitMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const content = draft.trim(); if (!content && !pendingAttachmentIds.length) return;
-    const diagnosticInput = content || '진단 세션에 이미지를 첨부했습니다.';
-    const nextResponse = analyzeDemoMessage(diagnosticInput, {
-      printerId: response?.deviceContext.printerId,
-      previousSymptoms: response?.symptoms,
-      previousEvidence: response?.evidence,
-      previousAnswers: historyIndex >= 0 ? history[historyIndex]?.answeredQuestions : [],
-      previousClassification: response?.classification,
-      previousRetainedUserInput: response?.retainedUserInput,
-      exactErrorStrings,
+  async function requestAnalysis(message: string, current: QISResponse | null, forcedPrinterId?: string) {
+    const result = await fetch(`/api/sessions/${sessionIdRef.current}/messages`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message, current, forcedPrinterId, exactErrorStrings }),
     });
-    const attachmentNotice = pendingAttachmentIds.length
-      ? '\n\n사진이 진단 세션에 첨부되었습니다. 현재 버전에서는 이미지 자동 판독 기능이 준비 중입니다.'
-      : '';
-    const nextMessages = [
-      ...messages,
-      makeMessage('user', content || '사진 첨부', pendingAttachmentIds),
-      makeMessage('assistant', `${nextResponse.assistantMessage}${attachmentNotice}`),
-    ];
-    commitState({ messages: nextMessages, attachments, exactErrorStrings, response: nextResponse, procedureStep: 0, attempts, kind: 'user_message' });
-    setDraft(''); setPendingAttachmentIds([]);
+    if (!result.ok) throw new Error('analysis_request_failed');
+    const payload = await result.json() as { response?: unknown };
+    if (!isQISResponse(payload.response)) throw new Error('invalid_analysis_response');
+    return payload.response;
+  }
+
+  async function submitMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const content = draft.trim(); if (!content && !pendingAttachmentIds.length) return;
+    if (analyzingRef.current) return;
+    interactionStartedRef.current = true; analyzingRef.current = true;
+    const diagnosticInput = content || '진단 세션에 이미지를 첨부했습니다.';
+    try {
+      const nextResponse = await requestAnalysis(diagnosticInput, response);
+      const attachmentNotice = pendingAttachmentIds.length
+        ? '\n\n사진이 진단 세션에 첨부되었습니다. 현재 버전에서는 이미지 자동 판독 기능이 준비 중입니다.' : '';
+      const nextMessages = [...messages, makeMessage('user', content || '사진 첨부', pendingAttachmentIds), makeMessage('assistant', `${nextResponse.assistantMessage}${attachmentNotice}`)];
+      commitState({ messages: nextMessages, attachments, exactErrorStrings, response: nextResponse, procedureStep: 0, attempts, kind: 'user_message' });
+      setDraft(''); setPendingAttachmentIds([]);
+    } catch { setHistoryNotice('분석 서버에 연결하지 못했습니다. 입력 내용은 전송창에 보존되어 있습니다.'); }
+    finally { analyzingRef.current = false; }
   }
 
   function addAttachment(file: File) {
@@ -247,46 +259,58 @@ export function QISApp() {
     commitState({ messages: nextMessages, response: nextResponse, procedureStep, attempts, exactErrorStrings: nextErrors, kind: 'exact_error_evidence' });
   }
 
-  function selectPrinter(printerId: string, label: string) {
+  async function selectPrinter(printerId: string, label: string) {
     if (!response) return;
+    if (analyzingRef.current) return;
+    interactionStartedRef.current = true; analyzingRef.current = true;
     const changed = Boolean(response.deviceContext.printerId && response.deviceContext.printerId !== printerId);
-    const analyzed = analyzeDemoMessage(response.retainedUserInput, {
-      printerId, previousSymptoms: response.symptoms, previousEvidence: response.evidence,
-      previousClassification: response.classification, exactErrorStrings,
-    });
-    const nextResponse = changed ? { ...analyzed, evidence: response.evidence } : analyzed;
-    const nextMessages = [...messages,
-      makeMessage('user', changed ? `프린터 변경: ${label}` : label),
-      makeMessage('assistant', changed ? `QIDI ${label} 기준으로 현재 Evidence와 Wiki 지식을 다시 평가했습니다.` : nextResponse.assistantMessage),
-    ];
-    commitState({ messages: nextMessages, response: nextResponse, procedureStep, attempts, kind: changed ? 'printer_changed' : 'printer_resolved' });
-    setPrinterSelectorOpen(false);
+    try {
+      const nextResponse = await requestAnalysis(response.retainedUserInput, response, printerId);
+      const nextMessages = [...messages, makeMessage('user', changed ? `프린터 변경: ${label}` : label), makeMessage('assistant', nextResponse.assistantMessage)];
+      commitState({ messages: nextMessages, response: nextResponse, procedureStep, attempts, kind: changed ? 'printer_changed' : 'printer_resolved' });
+      setPrinterSelectorOpen(false);
+    } catch { setHistoryNotice('프린터 기준 재분석에 실패했습니다. 현재 세션은 유지됩니다.'); }
+    finally { analyzingRef.current = false; }
   }
 
-  function selectChoice(value: string, label: string) {
+  async function selectChoice(value: string, label: string) {
     if (!response) return;
     if (response.followUp?.id === 'printer-model') { setPrinterSelectorOpen(true); return; }
-    const nextResponse = applyDemoAnswer(response, value);
-    const nextMessages = [...messages, makeMessage('user', label), makeMessage('assistant', nextResponse.assistantMessage)];
-    commitState({ messages: nextMessages, response: nextResponse, procedureStep: 0, attempts, kind: 'diagnostic_answer' });
+    if (analyzingRef.current) return;
+    interactionStartedRef.current = true; analyzingRef.current = true;
+    const choice = response.followUp?.choices.find((item) => item.value === value);
+    const answer: StructuredAnswer = {
+      questionId: response.followUp?.id ?? 'unknown-question', value, label,
+      evidenceUpdate: choice?.evidenceUpdate ?? { type: 'explicit_selection', value, classification: 'USER_EVIDENCE' },
+    };
+    try {
+      const result = await fetch(`/api/sessions/${sessionIdRef.current}/diagnostic-answer`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ answer, current: response }),
+      });
+      if (!result.ok) throw new Error('answer_analysis_failed');
+      const payload = await result.json() as { response?: unknown };
+      if (!isQISResponse(payload.response)) throw new Error('invalid_answer_response');
+      const nextMessages = [...messages, makeMessage('user', label), makeMessage('assistant', payload.response.assistantMessage)];
+      commitState({ messages: nextMessages, response: payload.response, procedureStep: 0, attempts, kind: 'diagnostic_answer' });
+    } catch { setHistoryNotice('답변 재분석에 실패했습니다. 이전 진단 상태는 유지됩니다.'); }
+    finally { analyzingRef.current = false; }
   }
 
   function changeProcedureStep(step: number) { commitState({ messages, response, procedureStep: step, attempts, kind: 'procedure_step' }); }
   function finishProcedure() { if (response) commitState({ messages, response: { ...response, mode: 'resolution', uiTransition: 'ask_resolution' }, procedureStep, attempts, kind: 'procedure_completed' }); }
-  function resolveIssue(solved: boolean) {
+  async function resolveIssue(solved: boolean) {
     if (!response) return;
     if (solved) {
       const nextMessages = [...messages, makeMessage('assistant', '해결 결과를 기록했습니다. 이 진단 세션의 요약을 확인할 수 있습니다.')];
       commitState({ messages: nextMessages, response, procedureStep, attempts, kind: 'resolved' }); return;
     }
     const nextAttempts = attempts + 1;
-    const nextResponse = nextAttempts >= 2 ? { ...response, mode: 'escalation' as const, uiTransition: 'open_escalation' as const }
-      : { ...analyzeDemoMessage(response.retainedUserInput, {
-        printerId: response.deviceContext.printerId, previousSymptoms: response.symptoms,
-        previousEvidence: response.evidence, previousClassification: response.classification, exactErrorStrings,
-      }), candidates: response.candidates.map((candidate, index) => ({ ...candidate, status: index === 0 ? 'failed' as const : 'active' as const })) };
-    const nextMessages = [...messages, makeMessage('assistant', nextAttempts >= 2 ? '현재 Evidence와 시도 결과를 지원팀 전달용 요약으로 정리했습니다.' : '현재 후보를 낮추고 다음 원인을 확인하겠습니다.')];
-    commitState({ messages: nextMessages, response: nextResponse, procedureStep, attempts: nextAttempts, kind: 'resolution_failed' });
+    try {
+      const nextResponse = nextAttempts >= 2 ? { ...response, mode: 'escalation' as const, uiTransition: 'open_escalation' as const }
+        : await requestAnalysis('안내된 절차를 수행했지만 문제가 해결되지 않았습니다.', response);
+      const nextMessages = [...messages, makeMessage('assistant', nextAttempts >= 2 ? '현재 Evidence와 시도 결과를 지원팀 전달용 요약으로 정리했습니다.' : nextResponse.assistantMessage)];
+      commitState({ messages: nextMessages, response: nextResponse, procedureStep, attempts: nextAttempts, kind: 'resolution_failed' });
+    } catch { setHistoryNotice('재분석에 실패했습니다. 현재 절차와 세션은 유지됩니다.'); }
   }
 
   function startFreshSession(reason: 'refresh' | 'new_diagnosis') {
@@ -370,7 +394,20 @@ function Composer({ draft, setDraft, submit, attachments, addAttachment, removeA
 }
 
 function DiagnosisPanel({ response, open, close, changePrinter }: { response: QISResponse; open:boolean; close:()=>void; changePrinter:()=>void }) {
-  return <aside className={`diagnosis-panel ${open?'sheet-open':''}`}><button className="sheet-close" onClick={close} aria-label="닫기">×</button><div className="panel-heading"><span>DIAGNOSIS</span><small>QIS ANALYSIS</small></div><button className="device-block device-button" onClick={changePrinter} title="프린터 변경"><small>DEVICE</small><div><span className="device-icon">{response.deviceContext.model?.replace(/[^A-Z0-9]/gi,'').slice(0,4) ?? '?'}</span><div><strong>QIDI {response.deviceContext.model ?? '확인 필요'}</strong><p>{response.deviceContext.knowledgeStatus ? knowledgeStatusLabel(response.deviceContext.knowledgeStatus) : 'Device context pending'} · 변경</p></div></div></button><div className="assessment-block"><small>CURRENT ASSESSMENT</small><strong>{response.classification.primarySystem ? systemLabels[response.classification.primarySystem] : 'System Pending'}</strong><p>{response.classification.primarySystem === 'xy_motion' ? 'VFA · Print Quality' : response.classification.label}</p><span>{response.classification.state.replace('_',' ').toUpperCase()}</span></div><div className="diagnosis-section"><h3>OBSERVED <small>{response.symptoms.length}</small></h3><div className="symptom-chips">{response.symptoms.length ? response.symptoms.map((symptom)=><span key={symptom}><i/> {symptomLabels[symptom] ?? symptom}</span>) : <span className="muted-chip">분류할 증상 확인 중</span>}</div></div><div className="diagnosis-section"><h3>POSSIBLE AREAS</h3><div className="candidate-list">{response.candidates.length ? response.candidates.map((candidate)=><div className={`candidate candidate-${candidate.status}`} key={candidate.cause}><div><span>{candidate.status==='failed'?'FAILED':candidate.matchLevel.toUpperCase()}</span><strong>{candidate.label}</strong></div><div className="match-bars">{[1,2,3].map((bar)=><i className={candidate.score*3>=bar?'active':''} key={bar}/>)}</div></div>) : <p className="empty-state">분류 후 가능한 영역을 표시합니다.</p>}</div></div><div className="diagnosis-section"><h3>EVIDENCE <small>{response.evidence.length}</small></h3><div className="evidence-list">{response.evidence.length ? response.evidence.map((item,index)=><span key={`${item.label}-${index}`}>{symptomLabels[item.label] ?? item.label}</span>) : <p className="empty-state">아직 확인된 Evidence가 없습니다.</p>}</div></div><div className="source-separation"><div><span className="analysis-badge">QIS ANALYSIS</span><p>사용자가 제공한 증상과 현재 진단 상태를 기반으로 한 QIS의 분석입니다. QIDI 공식 지침과 별개입니다.</p></div>{response.officialSources.length ? <div className="official-sources"><span>QIDI OFFICIAL</span><strong>{response.deviceContext.model} · verified sources</strong>{response.officialSources.map((source)=><a key={source.id} href={source.url} target="_blank" rel="noreferrer"><b>{source.title}</b><small>{source.section}</small>{source.excerpt && <p>{source.excerpt}</p>}<em>QIDI 공식 원문 열기 ↗</em></a>)}</div> : <div className="official-empty"><span>QIDI OFFICIAL</span><strong>No verified source yet</strong><p>QIS는 현재 프린터의 공식 문서가 확인되기 전까지 QIDI 공식 해결 절차를 생성하지 않습니다.</p></div>}</div></aside>;
+  const observed = response.interpretedObservations?.length
+    ? response.interpretedObservations.map((item) => item.concept)
+    : response.symptoms;
+  return <aside className={`diagnosis-panel ${open?'sheet-open':''}`}>
+    <button className="sheet-close" onClick={close} aria-label="닫기">×</button>
+    <div className="panel-heading"><span>DIAGNOSIS</span><small>QIS ANALYSIS</small></div>
+    <button className="device-block device-button" onClick={changePrinter} title="프린터 변경"><small>DEVICE</small><div><span className="device-icon">{response.deviceContext.model?.replace(/[^A-Z0-9]/gi,'').slice(0,4) ?? '?'}</span><div><strong>QIDI {response.deviceContext.model ?? '확인 필요'}</strong><p>{response.deviceContext.knowledgeStatus ? knowledgeStatusLabel(response.deviceContext.knowledgeStatus) : 'Device context pending'} · 변경</p></div></div></button>
+    <div className="assessment-block"><small>CURRENT ASSESSMENT</small><strong>{response.classification.primarySystem ? systemLabels[response.classification.primarySystem] : 'System Pending'}</strong><p>{response.classification.label}</p><span>{response.classification.state.replace('_',' ').toUpperCase()}</span></div>
+    <div className="diagnosis-section"><h3>USER REPORT <small>{response.userReports?.length ?? 0}</small></h3><div className="evidence-list">{response.userReports?.length ? response.userReports.map((report)=><span key={report.id}>{report.text}</span>) : <p className="empty-state">사용자 원문을 보존하고 있습니다.</p>}</div></div>
+    <div className="diagnosis-section"><h3>OBSERVED <small>{observed.length}</small></h3><div className="symptom-chips">{observed.length ? observed.map((symptom)=><span key={symptom}><i/> {symptomLabels[symptom] ?? symptom}</span>) : <span className="muted-chip">의미 해석 대기</span>}</div></div>
+    <div className="diagnosis-section"><h3>POSSIBLE AREAS</h3><div className="candidate-list">{response.candidates.length ? response.candidates.map((candidate)=><div className={`candidate candidate-${candidate.status}`} key={candidate.cause}><div><span>{candidate.status==='failed'?'FAILED':candidate.matchLevel.toUpperCase()}</span><strong>{candidate.label}</strong></div><div className="match-bars">{[1,2,3].map((bar)=><i className={candidate.score*3>=bar?'active':''} key={bar}/>)}</div></div>) : <p className="empty-state">분석 후 가능한 영역을 표시합니다.</p>}</div></div>
+    <div className="diagnosis-section"><h3>EVIDENCE <small>{response.evidence.length}</small></h3><div className="evidence-list">{response.evidence.length ? response.evidence.map((item,index)=><span key={`${item.label}-${index}`}>{symptomLabels[item.label] ?? item.label}</span>) : <p className="empty-state">확정 Evidence를 추가로 확인 중입니다.</p>}</div></div>
+    <div className="source-separation"><div><span className="analysis-badge">QIS ANALYSIS</span><p>사용자 원문, 해석된 관찰과 현재 Evidence를 바탕으로 한 분석입니다. QIDI 공식 지침과 별개입니다.</p></div>{response.officialSources.length ? <div className="official-sources"><span>QIDI OFFICIAL</span><strong>{response.deviceContext.model} · verified sources</strong>{response.officialSources.map((source)=><a key={source.id} href={source.url} target="_blank" rel="noreferrer"><b>{source.title}</b><small>{source.section}</small>{source.excerpt && <p>{source.excerpt}</p>}<em>QIDI 공식 원문 열기 ↗</em></a>)}</div> : <div className="official-empty"><span>QIDI OFFICIAL</span><strong>No verified source yet</strong><p>현재 프린터의 공식 문서가 확인되기 전까지 공식 해결 절차를 생성하지 않습니다.</p></div>}</div>
+  </aside>;
 }
 
 function ProcedurePanel({ procedure, step, setStep, finish, resolution, onResolve }: { procedure:OfficialProcedure; step:number; setStep:(step:number)=>void; finish:()=>void; resolution:boolean; onResolve:(solved:boolean)=>void }) {

@@ -1,5 +1,10 @@
 {
   "version": "1.1.0",
+  "evidence_types": [
+    "user_report", "exact_error", "sound", "visual_artifact", "motion_behavior",
+    "temperature_behavior", "adhesion_behavior", "leveling_behavior", "extrusion_behavior",
+    "firmware_behavior", "network_behavior", "image_observation"
+  ],
   "categories": {
     "extrusion": {
       "symptoms": ["no_extrusion", "intermittent_extrusion", "extruder_clicking", "grinding_filament", "under_extrusion"],

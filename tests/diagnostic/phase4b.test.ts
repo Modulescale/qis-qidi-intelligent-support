@@ -3,7 +3,7 @@ import { analyzeDemoMessage, applyDemoAnswer, applyExactErrorEvidence, VFA_QUERY
 import { appendSnapshotToTimeline } from '../../lib/qis/history';
 import { rankRetrievalHits } from '../../lib/retrieval/hybrid';
 import {
-  createEmptySessionState, restoreSnapshotState, resumeSession, showHome,
+  createEmptySessionState, resolveHistoryIndex, restoreSnapshotState, resumeSession, showHome,
   type DiagnosticSnapshot, type ImageAttachment, type SessionViewState,
 } from '../../lib/qis/session-state';
 
@@ -53,6 +53,11 @@ describe('QIS Phase 4B real Wiki and interaction regressions', () => {
     expect(result.branched).toBe(true);
     expect(result.active.at(-1)?.branchId).toBe('branch-new');
     expect(result.archivedFuture.map((item) => item.localId)).toEqual(['C']);
+  });
+
+  test('QIS-NAV-004: missing persisted cursor restores the latest valid snapshot, never the oldest', () => {
+    const history = [snapshot('A'), snapshot('B'), snapshot('C')];
+    expect(resolveHistoryIndex(history, 'missing-id')).toBe(2);
   });
 
   test('QIS-RESET-001: Refresh produces idle empty state with a new session', () => {

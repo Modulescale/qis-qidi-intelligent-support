@@ -4,6 +4,7 @@
     { "printerId": "q2", "path": "/en/Q2/Adjustment-belt", "scope": "printer_specific" },
     { "printerId": "q2", "path": "/en/Q2/clog", "scope": "printer_specific" },
     { "printerId": "q2", "path": "/en/Q2/Load-filament", "scope": "printer_specific" },
+    { "printerId": "q2", "path": "/en/Q2/intro-Q2", "scope": "printer_specific" },
     { "printerId": "x-plus4", "path": "/en/X-Plus4/Manual/Adjustment-belt", "scope": "printer_specific" },
     { "printerId": "x-plus4", "path": "/en/X-Plus4/Manual/clog", "scope": "printer_specific" },
     { "printerId": "x-plus4", "path": "/en/X-Plus4/Manual/Load-filament", "scope": "printer_specific" },

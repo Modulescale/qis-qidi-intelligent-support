@@ -1,10 +1,12 @@
+import ontology from '@/packages/symptom-ontology/ontology.json';
+
 export const QIS_MODES = ['idle', 'conversation', 'diagnostic', 'repair', 'resolution', 'escalation'] as const;
 export const CLASSIFICATION_STATES = ['pending', 'classified', 'needs_clarification'] as const;
-export const DIAGNOSTIC_SYSTEMS = ['extrusion', 'xy_motion', 'print_quality'] as const;
+export type DiagnosticSystem = keyof typeof ontology.categories;
+export const DIAGNOSTIC_SYSTEMS = Object.freeze(Object.keys(ontology.categories) as DiagnosticSystem[]);
 
 export type QISMode = (typeof QIS_MODES)[number];
 export type ClassificationState = (typeof CLASSIFICATION_STATES)[number];
-export type DiagnosticSystem = (typeof DIAGNOSTIC_SYSTEMS)[number];
 export type QuestionSystem = DiagnosticSystem | 'generic';
 export type EvidenceClass = 'OFFICIAL_QIDI' | 'QIS_ANALYSIS' | 'USER_EVIDENCE' | 'UNVERIFIED';
 export type MatchLevel = 'strong' | 'possible' | 'low';
@@ -35,12 +37,16 @@ export interface CandidateCause {
   evidenceAgainst: string[];
   status: 'active' | 'failed' | 'queued';
   sourceSupport: string[];
+  system?: DiagnosticSystem;
+  source?: 'QIS_ANALYSIS';
+  missingEvidence?: string[];
 }
 
 export interface OfficialSource {
   id: string;
   title: string;
   section: string;
+  sectionId: string;
   printerId: string;
   printerModel: string;
   url: string;
@@ -80,12 +86,55 @@ export interface ErrorStringEvidence {
   classification: 'USER_EVIDENCE';
 }
 
-export interface DiagnosticChoice { label: string; value: string; hint?: string; }
+export interface UserReport {
+  id: string;
+  type: 'USER_REPORT';
+  text: string;
+}
+
+export interface InterpretedObservation {
+  concept: string;
+  evidenceType: string;
+  systemHints: DiagnosticSystem[];
+  supportingText: string;
+  source: 'QIS_ANALYSIS';
+}
+
+export interface StructuredAnswer {
+  questionId: string;
+  value: string;
+  label: string;
+  evidenceUpdate: { type: string; value: string; classification: 'USER_EVIDENCE' };
+}
+
+export interface DiagnosticChoice {
+  label: string;
+  value: string;
+  hint?: string;
+  evidenceUpdate?: { type: string; value: string; classification: 'USER_EVIDENCE' };
+}
 export interface DiagnosticQuestion {
   id: string;
   system: QuestionSystem;
+  purpose?: string;
+  targets?: string[];
   question: string;
   choices: DiagnosticChoice[];
+}
+
+export interface ProcedureEligibility {
+  eligible: boolean;
+  reason: string;
+}
+
+export interface ReasoningMetadata {
+  provider: string;
+  model: string;
+  aiAttempted: boolean;
+  aiSucceeded: boolean;
+  knowledgeQuery: string;
+  knowledgeRetrievedBeforeReasoning: boolean;
+  failureCode: string | null;
 }
 
 export interface QISResponse {
@@ -100,6 +149,12 @@ export interface QISResponse {
   followUp: DiagnosticQuestion | null;
   evidence: Array<{ label: string; classification: EvidenceClass }>;
   exactErrorStrings: ErrorStringEvidence[];
+  userReports?: UserReport[];
+  interpretedObservations?: InterpretedObservation[];
+  structuredAnswers?: StructuredAnswer[];
+  questionHistory?: DiagnosticQuestion[];
+  procedureEligibility?: ProcedureEligibility;
+  reasoningMetadata?: ReasoningMetadata;
   officialSources: OfficialSource[];
   officialProcedure: OfficialProcedure | null;
   uiTransition: 'none' | 'activate_diagnosis' | 'open_repair' | 'ask_resolution' | 'open_escalation';
@@ -117,6 +172,10 @@ export function isQISResponse(value: unknown): value is QISResponse {
     Array.isArray(candidate.evidence) && Array.isArray(candidate.officialSources) &&
     Array.isArray(candidate.exactErrorStrings ?? [])
   );
+}
+
+export function isDiagnosticSystem(value: unknown): value is DiagnosticSystem {
+  return typeof value === 'string' && DIAGNOSTIC_SYSTEMS.includes(value as DiagnosticSystem);
 }
 
 export function getInvalidStateReasons(response: QISResponse): string[] {

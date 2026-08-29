@@ -6,7 +6,7 @@ Every important transition produces a complete diagnostic snapshot rather than a
 
 Back and Forward restore the entire snapshot. If new input arrives while the cursor is behind the latest state, QIS creates a new branch, archives the old active branch, and keeps its future snapshots intact. Alt+Left and Alt+Right mirror the header controls.
 
-Re-evaluate preserves conversation, printer, answers, evidence, and procedure history. It reruns classification, candidate generation, and exact-model Wiki retrieval against the current index, then records the result as a new snapshot.
+Phase 4B replaced the former re-evaluate control: Refresh now clears the current work, Home preserves it, and New Diagnosis starts a fresh session.
 
 ## Printer registry
 
@@ -16,6 +16,6 @@ Plus4 (`PLUS4`) and X-Plus 4 (`X-Plus4`) remain distinct. X-Max 4 uses the `Max4
 
 ## Knowledge brain
 
-The current hosted index contains 22 verified documents and 302 hierarchy-aware chunks. It stores printer-specific, software, and filament scopes separately. Retrieval searches the selected printer's documents first and excludes other printer namespaces from QIDI OFFICIAL results. Every official hit requires a QIDI Wiki HTTPS URL, document ID, section, exact printer ID, and official classification.
+The current hosted index contains 23 verified documents and 317 hierarchy-aware chunks. It stores printer-specific, software, and filament scopes separately. Retrieval searches the selected printer's documents first and excludes other printer namespaces from QIDI OFFICIAL results. Every official hit requires a QIDI Wiki HTTPS URL, document ID, section ID, exact printer ID, and official classification.
 
 The current corpus is intentionally compact. It proves the ingestion, registry, retrieval, validation, UI, and refresh contracts without claiming exhaustive Wiki coverage.

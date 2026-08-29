@@ -76,3 +76,9 @@ export function restoreSnapshotState(snapshot: DiagnosticSnapshot): SnapshotStat
     kind: snapshot.kind,
   };
 }
+
+export function resolveHistoryIndex(history: DiagnosticSnapshot[], currentLocalId: string | null): number {
+  if (!history.length) return -1;
+  const found = currentLocalId ? history.findIndex((item) => item.localId === currentLocalId) : -1;
+  return found >= 0 ? found : history.length - 1;
+}

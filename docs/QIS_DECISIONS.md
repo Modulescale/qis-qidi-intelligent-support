@@ -1,5 +1,19 @@
 # QIS V1.1 Decisions
 
+## Phase 4C–4D production reasoning brain
+
+Production messages now enter `lib/qis/agent.ts` through a server route. The orchestrator separates deterministic device/error/answer extraction, semantic interpretation, QIDI-only knowledge retrieval, evidence-grounded reasoning, and the official-procedure gate. The legacy `demo-engine.ts` remains an explicit `DEMO_MODE=true` fixture and is not the production brain.
+
+The first `ReasoningProvider` uses the Responses API and strict JSON-schema output. Vercel production selects AI Gateway (`openai/gpt-5.4-mini`) with the platform's server-only OIDC token; direct OpenAI remains an explicit fallback. The model is configurable with `AI_MODEL`, and vendor selection is isolated by `AI_PROVIDER`. Sites can forward server-to-server through `QIS_REASONING_API_URL`, keeping credentials out of the browser. Embedding and reranking providers remain separate extension points.
+
+The agent performs at most two model calls per turn: semantic interpretation/query planning, then hypothesis/question reasoning after deterministic QIDI retrieval. Allowed domain tools are QIDI knowledge search, official source records, parsed procedure lookup, printer context, exact errors, and current session state. The model receives verified Wiki excerpts but cannot promote its own prose to `OFFICIAL_QIDI`.
+
+`packages/symptom-ontology/ontology.json` is the runtime vocabulary for systems and evidence types, not an answer database. User reports, interpreted observations, deterministic evidence, structured answers, hypotheses, question history, retrieval metadata, and procedure eligibility are preserved in the structured response and therefore in every full-state snapshot.
+
+Repair mode requires a resolved exact printer, an AI eligibility decision, a selected source present in the verified exact-printer retrieval result, and a successfully parsed non-empty official procedure. Provider timeout, rate limit, malformed output, unavailable credentials, or empty output preserves the session and returns a clear failure state with no invented procedure.
+
+The Q2 Introduction page was added to the checked-in official index so first-layer/bed context can participate in Q2 reasoning. It is contextual evidence only; because it is not a parsed troubleshooting procedure, it cannot open Repair Mode.
+
 ## Diagnostic classification contract
 
 The V1 root cause was an unconditional extrusion `load-test-result` fixture in `analyzeDemoMessage`. It ran after Q2 detection even when symptom normalization returned `unclassified` and `system` was `null`.

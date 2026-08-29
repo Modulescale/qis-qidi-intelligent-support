@@ -1,11 +1,15 @@
 # QIS — QIDI Intelligent Support
 
-QIS is a QIDI printer diagnostic support system: chat first, diagnosis second, evidence always. Phase 4B connects the repair view to parsed official QIDI Wiki procedures and completes the interactive diagnosis controls.
+QIS is a QIDI printer diagnostic support system: chat first, diagnosis second, evidence always. Phase 4C–4D moves production diagnosis to a server-side AI reasoning agent while preserving the verified QIDI Wiki procedure gate.
 
 ## Current product slice
 
 - Korean-first landing and conversation UI
 - Explicit UI state machine: idle → conversation → diagnostic → repair → resolution → escalation
+- Server-side OpenAI Responses API integration with strict structured outputs and a replaceable `ReasoningProvider`
+- Semantic user-report interpretation, QIDI knowledge retrieval, evidence-grounded hypotheses and targeted question planning
+- Explicit separation of `USER_REPORT`, `QIS_ANALYSIS`, `USER_EVIDENCE`, and `OFFICIAL_QIDI`
+- Ontology-backed diagnostic-system and evidence vocabulary
 - Explicit `pending` / `classified` / `needs_clarification` classification states
 - Extrusion and VFA/XY-motion symptom routing across the Wiki printer registry
 - Subsystem question guardrails: no extrusion question before an extrusion classification
@@ -15,7 +19,7 @@ QIS is a QIDI printer diagnostic support system: chat first, diagnosis second, e
 - Exact printer error strings retained as `USER_EVIDENCE` and ranked before full-text fallback
 - Separate Home, current-work reset, and new-diagnosis actions
 - Searchable registry for nine current and previous QIDI Wiki models
-- 22 verified QIDI Wiki documents / 302 searchable chunks / 13 parsed procedures / 161 images / 3 videos in the checked-in runtime index
+- 23 verified QIDI Wiki documents / 317 searchable chunks / 13 parsed procedures in the checked-in runtime index
 - Exact-model retrieval boundary plus separate software and filament scopes
 - Q2 Filament Clogging end-to-end repair slice with 10 ordered steps, 10 official images, video and source link
 - Copy/download support summary
@@ -26,13 +30,13 @@ Production repair mode requires both a verified `wiki.qidi3d.com` source and a v
 
 ## Architecture
 
-`app/` contains the Vinext/Next UI and route handlers. `components/` owns product surfaces. `lib/qis/` contains contracts and deterministic demo orchestration. `services/` contains crawler/indexer workers. `database/` contains PostgreSQL migrations and development seeds. `packages/symptom-ontology/` is the versioned ontology source.
+`app/` contains the Vinext/Next UI and server route handlers. `components/` owns product surfaces. `lib/qis/agent.ts` owns production orchestration; `lib/providers.ts` isolates the AI vendor; `lib/qis/demo-engine.ts` is available only when `DEMO_MODE=true`. `services/` contains crawler/indexer workers. `packages/symptom-ontology/` is the runtime reasoning vocabulary.
 
 ## Local setup
 
 1. Install Node.js 22.13+ and pnpm.
 2. Run `pnpm install`.
-3. Copy `.env.example` to `.env.local`. Keep API and provider secrets server-side only.
+3. Copy `.env.example` to `.env.local` and keep `DEMO_MODE=false` for the production reasoning path. Vercel uses AI Gateway with its automatically issued project OIDC token (delivered to server functions in `x-vercel-oidc-token`); local development can use `AI_GATEWAY_API_KEY` or the direct OpenAI fallback with `AI_PROVIDER=openai` and `OPENAI_API_KEY`. Credentials are read only by server routes and are never exposed through `NEXT_PUBLIC_*`.
 4. Run `pnpm dev` and open the printed local URL.
 
 Use `docker compose up -d postgres` for PostgreSQL + pgvector. Apply seeds after the migration if the volume was previously initialized.
@@ -49,13 +53,13 @@ Run `python services/indexer/build_static_index.py` to refresh the verified host
 - `pnpm test:diagnostic`
 - `python -m unittest discover -s tests/unit -p "test_*.py"`
 
-Registry alias, official procedure guardrails, exact-model and exact-error retrieval, VFA routing, attachments, reset/home behavior, full-state history, and branching are covered by the diagnostic suite. Synthetic candidate causes remain QIS Analysis and are never labelled official.
+The suite covers provider-adapter structured output, agent orchestration, knowledge-before-reasoning order, novel input, re-evaluation, provider failure, exact-model procedure gates, navigation, attachments and UI containment. A live model call additionally requires Vercel AI Gateway authorization or a valid server-side `OPENAI_API_KEY`.
 
 ## Deployment
 
 The private `chatgpt.site` deployment uses Sites D1 for diagnostic snapshots. The public Vercel deployment uses the standard Next.js build (`pnpm build:vercel`) and browser-scoped history persistence so external QA can refresh and navigate a session without a Cloudflare binding.
 
-`vercel.json` keeps the public target on the Next.js runtime and exposes `robots.txt` with `Allow: /`. No application secret is included in the browser bundle. If an LLM, embedding, or administrative sync provider is enabled later, configure its key only as a Vercel server-side environment variable.
+`vercel.json` keeps the public target on the Next.js runtime and exposes `robots.txt` with `Allow: /`. No application secret is included in the browser bundle. The primary deployment uses `AI_PROVIDER=vercel-ai-gateway`, `AI_MODEL=openai/gpt-5.4-mini`, and Vercel's server-only OIDC token. The Sites deployment can set `QIS_REASONING_API_URL` to the verified Vercel origin so its server routes use the same agent without exposing credentials. If authorization is unavailable, QIS preserves the session and shows an explicit analysis-unavailable state; it never substitutes fabricated official guidance.
 
 The project is ready for `qis.modulescale.com`: add the hostname to the Vercel project, then publish the exact CNAME record Vercel reports through the authoritative DNS provider. No code change is required.
 
