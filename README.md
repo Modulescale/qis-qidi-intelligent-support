@@ -61,7 +61,9 @@ The private `chatgpt.site` deployment uses Sites D1 for diagnostic snapshots. Th
 
 `vercel.json` keeps the public target on the Next.js runtime and exposes `robots.txt` with `Allow: /`. No application secret is included in the browser bundle. The primary deployment uses `AI_PROVIDER=vercel-ai-gateway`, `AI_MODEL=openai/gpt-5.4-mini`, and Vercel's server-only OIDC token. The Sites deployment can set `QIS_REASONING_API_URL` to the verified Vercel origin so its server routes use the same agent without exposing credentials. If authorization is unavailable, QIS preserves the session and shows an explicit analysis-unavailable state; it never substitutes fabricated official guidance.
 
-The project is ready for `qis.modulescale.com`: add the hostname to the Vercel project, then publish the exact CNAME record Vercel reports through the authoritative DNS provider. No code change is required.
+The Vercel project is configured for `qis.modulescale.com`. Publish the exact DNS record reported by the current Vercel domain inspection through the authoritative DNS provider; no application code change is required.
+
+The current production architecture, server-only environment-variable contract, exact DNS handoff, safe logging fields, and real-provider E2E checklist are maintained in [`docs/QIS_PRODUCTION_VERIFICATION.md`](docs/QIS_PRODUCTION_VERIFICATION.md). Use the DNS record returned by the current Vercel inspection rather than assuming a CNAME target.
 
 ## Versioning and rollback
 

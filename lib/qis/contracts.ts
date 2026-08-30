@@ -135,6 +135,16 @@ export interface ReasoningMetadata {
   knowledgeQuery: string;
   knowledgeRetrievedBeforeReasoning: boolean;
   failureCode: string | null;
+  aiCallCount?: number;
+  providerLatencyMs?: number;
+  retrievalLatencyMs?: number;
+  totalLatencyMs?: number;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  totalTokens?: number | null;
+  structuredOutputValid?: boolean | null;
+  retrievedSourceCount?: number;
+  hypothesisCount?: number;
 }
 
 export interface QISResponse {

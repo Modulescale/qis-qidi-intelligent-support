@@ -13,9 +13,19 @@ export type ReasoningResult = {
   procedureDecision: { eligible: boolean; reason: string; sourceDocumentId: string | null };
 };
 
+export type ProviderMetrics = {
+  callCount: number;
+  providerLatencyMs: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  structuredOutputValid: boolean | null;
+};
+
 export interface ReasoningProvider {
   readonly name: string;
   readonly model: string;
+  readonly metrics?: Readonly<ProviderMetrics>;
   interpret(input: unknown): Promise<InterpretationResult>;
   reason(input: unknown): Promise<ReasoningResult>;
 }
@@ -80,6 +90,10 @@ type FetchLike = typeof fetch;
 export class OpenAIReasoningProvider implements ReasoningProvider {
   readonly name: string;
   private readonly endpoint: string;
+  readonly metrics: ProviderMetrics = {
+    callCount: 0, providerLatencyMs: 0, inputTokens: null, outputTokens: null,
+    totalTokens: null, structuredOutputValid: null,
+  };
   constructor(
     private readonly apiKey: string,
     readonly model = 'gpt-5.4-mini',
@@ -92,16 +106,26 @@ export class OpenAIReasoningProvider implements ReasoningProvider {
   }
   async interpret(input: unknown): Promise<InterpretationResult> {
     const value = await this.requestStructured('qis_interpretation', interpretationSchema, input);
-    if (!isInterpretationResult(value)) throw new ProviderError('invalid_output', 'Interpretation schema validation failed');
+    if (!isInterpretationResult(value)) {
+      this.metrics.structuredOutputValid = false;
+      throw new ProviderError('invalid_output', 'Interpretation schema validation failed');
+    }
+    this.metrics.structuredOutputValid = true;
     return value;
   }
   async reason(input: unknown): Promise<ReasoningResult> {
     const value = await this.requestStructured('qis_reasoning', reasoningSchema, input);
-    if (!isReasoningResult(value)) throw new ProviderError('invalid_output', 'Reasoning schema validation failed');
+    if (!isReasoningResult(value)) {
+      this.metrics.structuredOutputValid = false;
+      throw new ProviderError('invalid_output', 'Reasoning schema validation failed');
+    }
+    this.metrics.structuredOutputValid = true;
     return value;
   }
   private async requestStructured(name: string, schema: object, input: unknown): Promise<unknown> {
     if (!this.apiKey) throw new ProviderError('provider_unavailable', 'OPENAI_API_KEY is not configured');
+    const startedAt = performance.now();
+    this.metrics.callCount += 1;
     const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const response = await this.fetchImpl(this.endpoint, {
@@ -115,7 +139,16 @@ export class OpenAIReasoningProvider implements ReasoningProvider {
       if (response.status === 401 || response.status === 403) throw new ProviderError('provider_unavailable', `AI provider authorization failed (${response.status})`);
       if (response.status === 429) throw new ProviderError('rate_limit', 'AI provider rate limited the request');
       if (!response.ok) throw new ProviderError('request_failed', `AI provider returned ${response.status}`);
-      const payload = await response.json() as { output_text?: string; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> };
+      const payload = await response.json() as {
+        output_text?: string;
+        output?: Array<{ content?: Array<{ type?: string; text?: string }> }>;
+        usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
+      };
+      if (payload.usage) {
+        this.metrics.inputTokens = (this.metrics.inputTokens ?? 0) + (payload.usage.input_tokens ?? 0);
+        this.metrics.outputTokens = (this.metrics.outputTokens ?? 0) + (payload.usage.output_tokens ?? 0);
+        this.metrics.totalTokens = (this.metrics.totalTokens ?? 0) + (payload.usage.total_tokens ?? 0);
+      }
       const outputText = payload.output_text ?? payload.output?.flatMap((item) => item.content ?? []).find((item) => item.type === 'output_text')?.text;
       if (!outputText) throw new ProviderError('invalid_output', 'AI provider returned no structured text');
       try { return JSON.parse(outputText) as unknown; } catch { throw new ProviderError('invalid_output', 'AI provider returned malformed JSON'); }
@@ -123,7 +156,10 @@ export class OpenAIReasoningProvider implements ReasoningProvider {
       if (error instanceof ProviderError) throw error;
       if (error instanceof Error && error.name === 'AbortError') throw new ProviderError('timeout', 'AI provider timed out');
       throw new ProviderError('request_failed', error instanceof Error ? error.message : 'AI request failed');
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+      this.metrics.providerLatencyMs += Math.round(performance.now() - startedAt);
+    }
   }
 }
 

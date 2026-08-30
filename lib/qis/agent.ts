@@ -42,7 +42,10 @@ function printerQuestion(): DiagnosticQuestion {
   return { id: 'printer-model', system: 'generic', purpose: 'resolve_device_context', targets: [], question: '어떤 프린터를 사용하고 있나요?', choices: [] };
 }
 
-function failureResponse(input: AgentInput, device: DeviceContext, reports: UserReport[], provider: ReasoningProvider | null, code: string): QISResponse {
+function failureResponse(
+  input: AgentInput, device: DeviceContext, reports: UserReport[], provider: ReasoningProvider | null,
+  code: string, totalLatencyMs: number, retrievalLatencyMs: number,
+): QISResponse {
   const current = input.current;
   const exactErrors = input.exactErrorStrings ?? current?.exactErrorStrings ?? [];
   const samePrinter = current?.deviceContext.printerId === device.printerId;
@@ -62,6 +65,14 @@ function failureResponse(input: AgentInput, device: DeviceContext, reports: User
     reasoningMetadata: {
       provider: provider?.name ?? 'unavailable', model: provider?.model ?? '', aiAttempted: Boolean(provider), aiSucceeded: false,
       knowledgeQuery: '', knowledgeRetrievedBeforeReasoning: false, failureCode: code,
+      aiCallCount: provider?.metrics?.callCount ?? 0,
+      providerLatencyMs: provider?.metrics?.providerLatencyMs ?? 0,
+      retrievalLatencyMs, totalLatencyMs,
+      inputTokens: provider?.metrics?.inputTokens ?? null,
+      outputTokens: provider?.metrics?.outputTokens ?? null,
+      totalTokens: provider?.metrics?.totalTokens ?? null,
+      structuredOutputValid: provider?.metrics?.structuredOutputValid ?? (code === 'invalid_output' ? false : null),
+      retrievedSourceCount: 0, hypothesisCount: 0,
     }, uiTransition: device.resolution === 'pending' ? 'none' : 'activate_diagnosis',
   });
 }
@@ -71,6 +82,8 @@ function unsafeRequest(text: string) {
 }
 
 export async function analyzeWithAgent(input: AgentInput, providerOverride?: ReasoningProvider): Promise<QISResponse> {
+  const startedAt = performance.now();
+  let retrievalLatencyMs = 0;
   const current = input.current ?? null;
   const device = deviceContext(input);
   const reports = appendUserReport(current, input.message);
@@ -92,10 +105,12 @@ export async function analyzeWithAgent(input: AgentInput, providerOverride?: Rea
       (item) => `${item.concept}:${item.supportingText}`,
     );
     const systemHints = mergeUnique(observations.flatMap((item) => item.systemHints), (item) => item);
+    const retrievalStartedAt = performance.now();
     const officialSources = device.resolution === 'resolved' ? searchQidiKnowledge({
       printerId: device.printerId, query: interpretation.knowledgeQuery,
       systemHints, exactErrorStrings: exactErrors, limit: 4,
     }) : [];
+    retrievalLatencyMs = Math.round(performance.now() - retrievalStartedAt);
     const reasoning = await provider.reason({
       task: 'evidence_grounded_reasoning', printer: device, userReports: reports, observations,
       deterministicEvidence: { exactErrors, structuredAnswers }, previousHypotheses: current?.candidates ?? [],
@@ -153,12 +168,20 @@ export async function analyzeWithAgent(input: AgentInput, providerOverride?: Rea
       structuredAnswers, questionHistory: mergeUnique([...(current?.questionHistory ?? []), ...(followUp ? [followUp] : [])], (item) => item.id),
       procedureEligibility: { eligible: procedureEligible, reason: procedureEligible ? reasoning.procedureDecision.reason : '검증된 공식 절차 조건이 충족되지 않았습니다.' },
       reasoningMetadata: { provider: provider.name, model: provider.model, aiAttempted: true, aiSucceeded: true,
-        knowledgeQuery: interpretation.knowledgeQuery, knowledgeRetrievedBeforeReasoning: true, failureCode: null },
+        knowledgeQuery: interpretation.knowledgeQuery, knowledgeRetrievedBeforeReasoning: true, failureCode: null,
+        aiCallCount: provider.metrics?.callCount ?? 2,
+        providerLatencyMs: provider.metrics?.providerLatencyMs ?? 0,
+        retrievalLatencyMs, totalLatencyMs: Math.round(performance.now() - startedAt),
+        inputTokens: provider.metrics?.inputTokens ?? null,
+        outputTokens: provider.metrics?.outputTokens ?? null,
+        totalTokens: provider.metrics?.totalTokens ?? null,
+        structuredOutputValid: provider.metrics?.structuredOutputValid ?? true,
+        retrievedSourceCount: officialSources.length, hypothesisCount: candidates.length },
       uiTransition: procedureEligible ? 'open_repair' : device.resolution === 'resolved' ? 'activate_diagnosis' : 'none',
     };
     return validateOfficialClaims(response);
   } catch (error) {
     const code = error instanceof ProviderError ? error.code : 'request_failed';
-    return failureResponse(input, device, reports, provider, code);
+    return failureResponse(input, device, reports, provider, code, Math.round(performance.now() - startedAt), retrievalLatencyMs);
   }
 }
